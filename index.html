@@ -17,7 +17,7 @@
 <link rel="dns-prefetch" href="https://api.github.com">
 <link rel="preconnect" href="https://unpkg.com" crossorigin>
 <link rel="preconnect" href="https://avatars.githubusercontent.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&family=Press+Start+2P&family=Silkscreen:wght@400;700&family=VT323&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&family=VT323&display=swap" rel="stylesheet">
 <script>
 /* Atlas theme boot — system check first, no flash */
 (function(){try{
@@ -27,6 +27,10 @@
   var theme = query || ((saved==='light'||saved==='dark') ? saved : (sysDark?'dark':'light'));
   document.documentElement.dataset.theme=theme;
   document.documentElement.style.colorScheme=theme;
+  /* flag weak devices early so heavy decorative layers can be skipped */
+  if((navigator.connection&&navigator.connection.saveData)||(navigator.hardwareConcurrency||8)<=4){
+    document.documentElement.classList.add('low-power');
+  }
 }catch(e){}})();
 </script>
 <style>
@@ -275,7 +279,7 @@ footer a:hover{color:var(--bark)}
 .section,.pager,.page-rule,footer{content-visibility:auto;contain-intrinsic-size:auto 600px}
 #hero{content-visibility:visible}
 img{max-width:100%}
-@media(prefers-reduced-motion:reduce){.room-glow,#lamp,#chessCanvas{display:none}}
+@media(prefers-reduced-motion:reduce){.room-glow,#lamp,#chessCanvas,#roomToggle{display:none}}
 .sq span{display:inline-block}
 .sq.pop span{animation:pop .32s ease}
 @keyframes pop{40%{transform:translateY(-9px) scale(1.14) rotate(-4deg)}}
@@ -627,7 +631,6 @@ body{
     radial-gradient(ellipse 62% 52% at 94% 10%, var(--fog-b), transparent 64%),
     radial-gradient(ellipse 100% 42% at 50% 108%, var(--fog-c), transparent 70%),
     linear-gradient(180deg,var(--bg) 0%,var(--bg2) 100%);
-  background-attachment:fixed;
 }
 html[data-theme="dark"] body{
   background:
@@ -635,7 +638,6 @@ html[data-theme="dark"] body{
     radial-gradient(ellipse 62% 52% at 94% 10%, var(--fog-b), transparent 64%),
     radial-gradient(ellipse 100% 46% at 50% 108%, var(--fog-c), transparent 72%),
     linear-gradient(180deg,var(--bg) 0%,var(--bg2) 100%);
-  background-attachment:fixed;
 }
 body.has-room{background:var(--bg)}
 /* render every chapter so anchor jumps land exactly where the fog says they do */
@@ -1261,7 +1263,7 @@ html[data-theme="dark"] #roomToggle,html[data-theme="dark"] #totop{box-shadow:3p
   .stat small{font-size:2.4rem}
 }
 
-(max-width:760px){
+@media(max-width:760px){
   .fog-band{filter:blur(30px);opacity:.42}
   .fog-band.f3{filter:blur(20px)}
   .scanlines{opacity:.1}
@@ -1355,6 +1357,138 @@ html[data-theme="dark"] .capture-toast{background:var(--panel-2);box-shadow:4px 
   .board-stage{width:100%}
   .coords-bar{width:100%}
 }
+/* ═══ TOP BAR // REFINED HUD ═══════════════════════════════════ */
+nav{
+  top:16px;left:16px;right:16px;gap:16px;padding:11px 12px 11px 15px;
+  background:
+    repeating-linear-gradient(90deg,rgba(10,10,10,.028) 0 1px,transparent 1px 5px),
+    linear-gradient(180deg,var(--panel) 0%,var(--panel-2) 100%)!important;
+  border:2px solid var(--ink)!important;
+  box-shadow:6px 6px 0 rgba(10,10,10,.22),inset 0 0 0 1px var(--line),inset 0 1px 0 rgba(255,255,255,.6)!important;
+}
+html[data-theme="dark"] nav{
+  background:
+    repeating-linear-gradient(90deg,rgba(255,255,255,.022) 0 1px,transparent 1px 5px),
+    linear-gradient(180deg,var(--panel) 0%,var(--panel-2) 100%)!important;
+  box-shadow:6px 6px 0 rgba(0,0,0,.85),inset 0 0 0 1px var(--line),inset 0 1px 0 rgba(255,255,255,.08)!important;
+}
+nav::before{
+  content:'';position:absolute;left:-2px;right:-2px;top:-2px;height:2px;pointer-events:none;
+  background:linear-gradient(90deg,var(--ink) 0%,var(--caramel) 24%,var(--ink) 55%,var(--caramel) 100%);
+}
+nav::after{
+  content:'';position:absolute;right:18px;bottom:-2px;width:46px;height:2px;pointer-events:none;
+  background:var(--caramel);
+}
+.logo{gap:11px}
+.logo-mark{
+  width:44px;height:44px;flex:0 0 44px;
+  box-shadow:3px 3px 0 var(--caramel),inset 0 0 0 1px rgba(255,255,255,.22),inset 0 -6px 10px rgba(0,0,0,.18)!important;
+}
+.logo-mark svg{width:25px;height:25px}
+.logo-mark::after{
+  display:block!important;content:'';position:absolute;top:auto;left:auto;right:-4px;bottom:-4px;
+  width:8px;height:8px;background:var(--bg);border:2px solid var(--ink);box-shadow:1px 1px 0 var(--caramel);
+}
+.logo-name{font-size:.86rem;letter-spacing:.1em}
+.logo-sub{font-size:.34rem;letter-spacing:.15em}
+.nav-live{
+  display:flex;align-items:center;gap:8px;white-space:nowrap;
+  padding:7px 10px;border:1px solid var(--line);background:rgba(10,10,10,.025);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45);
+  font-family:var(--px);font-size:.33rem;letter-spacing:.05em;
+  text-transform:uppercase;color:var(--muted);
+}
+html[data-theme="dark"] .nav-live{background:rgba(255,255,255,.025);box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+.nav-live i{width:6px;height:6px;background:var(--ink);box-shadow:0 0 0 1px var(--caramel);animation:blink 1.15s steps(1,end) infinite}
+.nav-live b{font-weight:400;color:var(--bark);padding-left:8px;margin-left:2px;border-left:1px solid var(--line)}
+@media(min-width:761px){
+  .links{
+    gap:2px;padding:3px;border:1px solid var(--line);
+    background:rgba(10,10,10,.025);box-shadow:inset 0 1px 0 rgba(255,255,255,.45);
+  }
+  html[data-theme="dark"] .links{background:rgba(255,255,255,.025);box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+  .links a{
+    position:relative;padding:8px 11px;font-size:.48rem;letter-spacing:.05em;
+    border:1px solid transparent;
+  }
+  .links a:hover,.links a:focus-visible{
+    color:var(--ink);background:rgba(10,10,10,.06);border-color:var(--line);
+    transform:translateY(-1px);
+  }
+  html[data-theme="dark"] .links a:hover,html[data-theme="dark"] .links a:focus-visible{background:rgba(255,255,255,.07)}
+  .links a.active{background:var(--ink);color:var(--bg);border-color:var(--ink);box-shadow:inset 0 -2px 0 var(--caramel)}
+  .links a.cta{margin-left:4px;padding:8px 13px;box-shadow:3px 3px 0 var(--caramel),inset 0 1px 0 rgba(255,255,255,.18)!important}
+  .links a.cta:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--caramel),inset 0 1px 0 rgba(255,255,255,.24)!important}
+  #themeToggle{padding:8px 10px;font-size:.46rem;letter-spacing:.08em;box-shadow:2px 2px 0 var(--ink)!important}
+}
+@media(max-width:980px){.nav-live{display:none}}
+@media(max-width:760px){
+  nav{top:8px;left:8px;right:8px;padding:8px 10px;box-shadow:3px 3px 0 rgba(10,10,10,.26)!important}
+  html[data-theme="dark"] nav{box-shadow:3px 3px 0 rgba(0,0,0,.85)!important}
+  .logo-mark{width:38px;height:38px;flex-basis:38px}
+  .logo-mark svg{width:22px;height:22px}
+  .logo-mark::after{width:7px;height:7px;right:-3px;bottom:-3px}
+  .logo-name{font-size:.76rem}
+  .logo-sub{font-size:.33rem}
+}
+/* ── hero nav (top bar removed) ──────────────────────────────── */
+#hero{padding-top:88px}
+#lamp{left:0;top:0;margin:0;will-change:transform}
+#roomCanvas{transition:opacity .45s ease}
+body:not(.has-room) #roomCanvas{opacity:0}
+.hero-links{
+  display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;
+  margin-top:24px;padding:6px;border:2px solid var(--ink);
+  background:linear-gradient(180deg,var(--panel) 0%,var(--panel-2) 100%);
+  box-shadow:5px 5px 0 rgba(10,10,10,.24),inset 0 0 0 1px var(--line);
+  max-width:100%;
+}
+html[data-theme="dark"] .hero-links{box-shadow:5px 5px 0 rgba(0,0,0,.8),inset 0 0 0 1px var(--line)}
+.hero-links a{
+  position:relative;padding:9px 13px;border:1px solid transparent;border-radius:0!important;
+  font-family:var(--px);font-size:.48rem;letter-spacing:.05em;line-height:1.4;text-transform:uppercase;
+  color:var(--soft);text-decoration:none;
+  transition:background .08s steps(2,end),color .08s steps(2,end),transform .08s steps(2,end);
+}
+.hero-links a:hover,.hero-links a:focus-visible{color:var(--bg);background:var(--ink);border-color:var(--ink);transform:translateY(-1px)}
+.hero-links a.active{color:var(--bg);background:var(--ink);border-color:var(--ink);box-shadow:inset 0 -2px 0 var(--caramel)}
+.hero-links a.cta{
+  padding:8px 13px;color:var(--bg)!important;background:var(--ink)!important;
+  border:2px solid var(--ink)!important;box-shadow:3px 3px 0 var(--caramel)!important;
+}
+.hero-links a.cta:hover{color:var(--ink)!important;background:var(--bg)!important}
+.hero-links #themeToggle{
+  font-family:var(--px);font-size:.46rem;letter-spacing:.08em;padding:9px 11px;border-radius:0!important;
+  border:2px solid var(--ink)!important;background:var(--panel)!important;color:var(--ink)!important;
+  box-shadow:2px 2px 0 var(--ink)!important;cursor:pointer;
+  transition:transform .08s steps(2,end),box-shadow .08s steps(2,end);
+}
+.hero-links #themeToggle:hover{transform:translate(-1px,-1px);box-shadow:3px 3px 0 var(--ink)!important;color:var(--ink)!important}
+@media(max-width:760px){
+  #hero{padding-top:64px}
+  .hero-links{gap:4px;padding:4px}
+  .hero-links a{font-size:.42rem;padding:8px 9px;letter-spacing:.03em}
+  .hero-links a.cta{padding:7px 10px}
+  .hero-links #themeToggle{font-size:.42rem;padding:8px 9px}
+}
+/* ── performance: drop expensive layers on weak devices ── */
+.low-power .dither,.low-power .scanlines,.low-power .room-glow,.low-power #lamp,.low-power #chessCanvas{display:none!important}
+.low-power .fog-band{animation:none!important}
+.low-power #roomCanvas{filter:none!important}
+/* ── performance: drop costly full-screen compositing on small screens ── */
+@media(max-width:760px){
+  .dither,.room-glow{display:none!important}
+  .scanlines{opacity:.08}
+  #roomCanvas{filter:none!important}
+  body{background-attachment:scroll}
+}
+/* global type scale: 10% smaller text */
+html{font-size:90%}
+/* hero wordmark size */
+.hero-name{font-size:.42em}
+@media(max-width:900px){.hero-name{font-size:.34em}}
+@media(max-width:760px){.hero-name{font-size:.44em}}
 </style>
 </head>
 <body>
@@ -1370,38 +1504,23 @@ html[data-theme="dark"] .capture-toast{background:var(--panel-2);box-shadow:4px 
 <div class="progress"><i id="pbar"></i></div>
 <div id="lamp" aria-hidden="true"></div>
 <button id="totop" aria-label="Back to top">↑</button>
-<nav>
-    <a class="logo" href="#hero" aria-label="Atlas — home">
-    <span class="logo-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5.5 3.5h3v2.3h2.2V3.5h2.6v2.3h2.2V3.5h3V10l-2.5 2.3v6.2H8v-6.2L5.5 10V3.5z" fill="#ffffff"/><rect x="6.4" y="19.4" width="11.2" height="1.7" rx=".85" fill="#ffffff" opacity=".85"/></svg></span>
-    <span class="logo-type"><span class="logo-name">ATLAS</span><span class="logo-sub">Tech Extremist</span></span>
-  </a>
-  <div id="scrim" aria-hidden="true"></div>
-  <button class="burger" id="burger" aria-label="Menu" aria-expanded="false" aria-controls="links"><span></span><span></span><span></span></button>
-  <div class="links" id="links">
-    <div class="drawer-head" aria-hidden="true"><span class="drawer-mark">♜</span><span class="drawer-id"><b>ATLAS</b><small>Tech Extremist</small></span><span class="drawer-live"><i></i>FOG ONLINE</span></div>
-    <div class="drawer-label" aria-hidden="true">Navigate</div>
-    <a href="#hero">Home</a><a href="#board">Board</a><a href="#projects">Projects</a><a href="#videos">Videos</a>
-    <div class="drawer-label" aria-hidden="true">Workshop</div>
-    <a class="cta" href="https://github.com/Atlas-BES" target="_blank" rel="noopener">GitHub ↗</a><button id="themeToggle" aria-label="Toggle dark mode" title="Toggle fog / void">VOID</button>
-    <div class="drawer-foot" aria-hidden="true"><span>© 2026 Atlas</span><span>//</span><a href="https://www.youtube.com/@AtlasBES" target="_blank" rel="noopener">YouTube</a></div>
-  </div>
-</nav>
-
 <section id="hero">
   <div class="chapter-tag"><span class="num">Prologue</span><span>A signal · Five chapters</span></div>
-  <div class="eyebrow">▓ &nbsp;Gray fog · Pixel study</div>
-  <h1 class="hero" aria-label="Atlas — Tech Extremist"><span class="hero-name">ATLAS</span><span class="hero-sep" aria-hidden="true">—</span><span class="hero-tagline">Tech Extremist</span></h1>
-  <div class="turnline"><span>Now reading</span><b id="turnword">DIY Builds</b><span class="caret"></span><span class="pages">← → turns pages</span></div>
+  <h1 class="hero" aria-label="Atlas"><span class="hero-name">ATLAS</span></h1>
   <div class="sub"><span>Builder</span><span class="sep"></span><span>DIY Projects</span><span class="sep"></span><span>Creative Design</span></div>
-  <p class="bio">Welcome to the fogged workshop — monochrome light, dithered air, and room to think. Play a game of chess, browse live GitHub work, and catch the latest videos.</p>
-  <div class="ctas">
-    <a class="btn-p" href="#board">♞ &nbsp;Play Chess</a>
-    <a class="btn-g" href="#projects">Browse Projects ↗</a>
-    <a class="btn-g" href="https://www.youtube.com/@AtlasBES" target="_blank" rel="noopener">▶ YouTube</a>
+  <p class="bio">Hello! I am Atlas. I do stuff on github, i am a fan of hardware and software, i also am active in many open source communities!</p>
+  <div class="hero-links" aria-label="Primary">
+    <a href="#hero">Home</a>
+    <a href="#board">Board</a>
+    <a href="#projects">Browse Projects</a>
+    <a href="#videos">Videos</a>
+    <a href="https://www.youtube.com/@AtlasBES" target="_blank" rel="noopener">YouTube</a>
+    <a class="cta" href="https://github.com/Atlas-BES" target="_blank" rel="noopener">GitHub</a>
+    <button id="themeToggle" type="button" aria-label="Toggle dark mode" title="Toggle fog / void">VOID</button>
   </div>
   <div class="hero-room">
     <div class="avatar-card glass">
-      <img class="avatar" src="https://avatars.githubusercontent.com/u/180035744?v=4" alt="Atlas" width="110" height="110" decoding="async" fetchpriority="high" onerror="this.style.display='none'">
+      <img class="avatar" src="https://avatars.githubusercontent.com/u/180035744?v=4&s=220" alt="Atlas" width="110" height="110" decoding="async" fetchpriority="high" onerror="this.style.display='none'">
       <div><b>Atlas</b><span>Tech Extremist · DIY, chess & design</span><div style="margin-top:8px;font-size:.85rem;color:var(--bark);font-weight:600" id="hero-line">♟ Pulling live stats…</div></div>
     </div>
     <div class="mini-stats">
@@ -1537,7 +1656,7 @@ if(lk)lk.onclick=function(e){var t=e.target.closest?e.target.closest('a,button')
 try{var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('visible');io.unobserve(e.target)}})},{threshold:.08});document.querySelectorAll('.reveal').forEach(function(el){io.observe(el)});setTimeout(function(){document.querySelectorAll('.reveal').forEach(function(el){el.classList.add('visible')})},2500)}catch(e){document.querySelectorAll('.reveal').forEach(function(el){el.classList.add('visible')})}
 /* scrollspy: keep the current chapter lit in the nav */
 try{
-  var navLinks=[].slice.call(document.querySelectorAll('.links a[href^="#"]'));
+  var navLinks=[].slice.call(document.querySelectorAll('.hero-links a[href^="#"]'));
   function mark(id){navLinks.forEach(function(a){var on=a.getAttribute('href')==='#'+id;a.classList.toggle('active',on);if(on)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current')})}
   var secs=['hero','board','stats','projects','videos'].map(function(id){return document.getElementById(id)}).filter(Boolean);
   var lastId='',ticking=false;
@@ -1560,10 +1679,13 @@ try{
 
 <script>
 /* background dust — decorative only, guarded */
-(function(){try{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;var cv=document.getElementById('chessCanvas'),cx=cv.getContext('2d');function rs(){cv.width=innerWidth;cv.height=innerHeight}rs();var rT;addEventListener('resize',function(){clearTimeout(rT);rT=setTimeout(rs,200)});
-var P=['♔','♕','♖','♗','♘','♙'],ps=[];for(var i=0;i<(innerWidth<700?16:28);i++)ps.push({x:Math.random()*innerWidth,y:Math.random()*innerHeight,vx:(Math.random()-.5)*.35,vy:(Math.random()-.5)*.35,s:16+Math.random()*44,a:.05+Math.random()*.14,r:Math.random()*360,rv:(Math.random()-.5)*.3,t:BPpick()});
-function BPpick(){return P[Math.floor(Math.random()*P.length)]}var vis=true,last=0;document.addEventListener('visibilitychange',function(){vis=!document.hidden});
-(function loop(t){requestAnimationFrame(loop);if(!vis||!t||t-last<50)return;last=t;cx.clearRect(0,0,cv.width,cv.height);cx.fillStyle='#8a8a8a';cx.textAlign='center';cx.textBaseline='middle';for(var k=0;k<ps.length;k++){var p=ps[k];p.x+=p.vx;p.y+=p.vy;p.r+=p.rv;if(p.x<-60)p.x=cv.width+60;if(p.x>cv.width+60)p.x=-60;if(p.y<-60)p.y=cv.height+60;if(p.y>cv.height+60)p.y=-60;cx.save();cx.translate(p.x,p.y);cx.rotate(p.r*Math.PI/180);cx.globalAlpha=p.a;cx.font=p.s+'px serif';cx.fillText(p.t,0,0);cx.restore()}})();
+(function(){try{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;if(document.documentElement.classList.contains('low-power'))return;var cv=document.getElementById('chessCanvas'),cx=cv.getContext('2d');
+var scale=.85,gap=55;
+function rs(){scale=innerWidth<700?.7:.85;gap=innerWidth<700?80:55;cv.width=Math.max(1,Math.round(innerWidth*scale));cv.height=Math.max(1,Math.round(innerHeight*scale));}
+rs();var rT;addEventListener('resize',function(){clearTimeout(rT);rT=setTimeout(rs,200)});
+var P=['♔','♕','♖','♗','♘','♙'],ps=[];for(var i=0;i<(innerWidth<700?12:22);i++)ps.push({x:Math.random()*cv.width,y:Math.random()*cv.height,vx:(Math.random()-.5)*.35,vy:(Math.random()-.5)*.35,s:(16+Math.random()*44)/scale,a:.05+Math.random()*.14,r:Math.random()*360,rv:(Math.random()-.5)*.3,t:BPpick()});
+function BPpick(){return P[Math.floor(Math.random()*P.length)]}var vis=true,focus=true,last=0;document.addEventListener('visibilitychange',function(){vis=!document.hidden});addEventListener('blur',function(){focus=false});addEventListener('focus',function(){focus=true;last=0});
+(function loop(t){requestAnimationFrame(loop);if(!vis||!focus||!t||t-last<gap)return;last=t;cx.clearRect(0,0,cv.width,cv.height);cx.fillStyle='#8a8a8a';cx.textAlign='center';cx.textBaseline='middle';for(var k=0;k<ps.length;k++){var p=ps[k];p.x+=p.vx;p.y+=p.vy;p.r+=p.rv;if(p.x<-60)p.x=cv.width+60;if(p.x>cv.width+60)p.x=-60;if(p.y<-60)p.y=cv.height+60;if(p.y>cv.height+60)p.y=-60;cx.save();cx.translate(p.x,p.y);cx.rotate(p.r*Math.PI/180);cx.globalAlpha=p.a;cx.font=p.s+'px serif';cx.fillText(p.t,0,0);cx.restore()}})();
 }catch(e){}})();
 </script>
 
@@ -2369,7 +2491,7 @@ grid.innerHTML='<div class="proj glass"><h3>♟ Tuning the signal…</h3><p>Fetc
     var c=JSON.parse(localStorage.getItem('atlas-repos')||'null');
     if(c && Date.now()-c.t<36e5 && c.d && c.d.length){ paint(c.d.map(function(x){return{name:x.n,desc:x.d,lang:x.l,color:x.c,stars:x.s,forks:x.f,url:x.u}}),'● Cached · refreshing…'); }
   }catch(e){}
-  fetchLive().then(function(repos){
+  function refreshLive(){ fetchLive().then(function(repos){
     try{ localStorage.setItem('atlas-repos',JSON.stringify({t:Date.now(),d:repos.map(function(x){return{n:x.name,d:x.description||'No description \u2014 click through to explore the code.',l:x.language||'',c:(LC[x.language]||'#848484'),s:x.stargazers_count||0,f:x.forks_count||0,u:x.html_url}})})); }catch(e){}
     return repos;
   }).then(function(repos){
@@ -2378,11 +2500,25 @@ grid.innerHTML='<div class="proj glass"><h3>♟ Tuning the signal…</h3><p>Fetc
  paint(list,'● Live from GitHub · updates automatically');
  fetch('https://api.github.com/users/Atlas-BES').then(function(r){return r.json()}).then(function(u){setNums(u.public_repos||list.length,'—',(function(){var s=0;list.forEach(function(x){s+=x.stars});return s})(),u.followers||'—')}).catch(function(){setNums(list.length,'—',(function(){var s=0;list.forEach(function(x){s+=x.stars});return s})(),'—')});
 }).catch(function(){paint(FALLBACK,'○ Offline archive — showing cached defaults · <a href="https://github.com/Atlas-BES" target="_blank" style="color:var(--bark);font-weight:700">open GitHub ↗</a>');setNums('—','—','—','—')});
+  }
+  if('requestIdleCallback' in window){ requestIdleCallback(refreshLive,{timeout:2500}); }
+  else { setTimeout(refreshLive,1000); }
 })(function(){return fetch('https://api.github.com/users/Atlas-BES/repos?sort=updated&per_page=9').then(function(r){if(!r.ok)throw 0;return r.json()})});
 function setNums(r,cm,s,f){set('s-repos',r);set('m-repos',r);set('s-stars',s);set('m-stars',s);set('s-followers',f);set('m-followers',f);set('s-commits',cm);
  var hl=document.getElementById('hero-line');if(hl)hl.textContent='♟ '+r+' repos · ★ '+s+' · '+f+' followers'}
 function set(id,v){var e=document.getElementById(id);if(e)e.textContent=v}
-fetch('https://api.github.com/users/Atlas-BES/events?per_page=100').then(function(r){return r.json()}).then(function(ev){var n=0;if(Array.isArray(ev))ev.forEach(function(e){if(e.type==='PushEvent'&&(e.payload||{}).size)n+=e.payload.size});if(n)set('s-commits',n)}).catch(function(){});
+(function(){
+  function loadCommits(){
+    fetch('https://api.github.com/users/Atlas-BES/events?per_page=30').then(function(r){return r.json()}).then(function(ev){var n=0;if(Array.isArray(ev))ev.forEach(function(e){if(e.type==='PushEvent'&&(e.payload||{}).size)n+=e.payload.size});if(n){set('s-commits',n);try{localStorage.setItem('atlas-commits',JSON.stringify({t:Date.now(),n:n}))}catch(e){}}}).catch(function(){});
+  }
+  /* events are a large payload — cache them and only fetch near the stats section */
+  try{var cc=JSON.parse(localStorage.getItem('atlas-commits')||'null');if(cc&&Date.now()-cc.t<36e5&&cc.n){set('s-commits',cc.n);return;}}catch(e){}
+  var st=document.getElementById('stats');
+  if(st&&'IntersectionObserver' in window){
+    var oo=new IntersectionObserver(function(es){if(es.some(function(x){return x.isIntersecting})){oo.disconnect();loadCommits()}},{rootMargin:'500px'});
+    oo.observe(st);
+  }else{setTimeout(loadCommits,2500)}
+})();
 })();
 </script>
 
@@ -2400,9 +2536,9 @@ addEventListener('keydown',function(e){
   if(e.key==='ArrowLeft'||e.key==='PageUp'){if(i>0){e.preventDefault();go(chapters[i-1])}}
 });
 var lamp=document.getElementById('lamp');
-if(lamp&&window.matchMedia&&matchMedia('(pointer:fine)').matches){
+if(lamp&&window.matchMedia&&matchMedia('(pointer:fine)').matches&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&!document.documentElement.classList.contains('low-power')){
   var tx=innerWidth/2,ty=200,x=tx,y=ty,lastMv=0,idle=false;
-  (function f(){x+=(tx-x)*.08;y+=(ty-y)*.08;lamp.style.left=x+'px';lamp.style.top=y+'px';if(Math.abs(tx-x)+Math.abs(ty-y)>.5||Date.now()-lastMv<1500)requestAnimationFrame(f);else idle=true})();
+  (function f(){x+=(tx-x)*.08;y+=(ty-y)*.08;lamp.style.transform='translate3d('+(x-280)+'px,'+(y-280)+'px,0)';if(Math.abs(tx-x)+Math.abs(ty-y)>.5||Date.now()-lastMv<1500)requestAnimationFrame(f);else idle=true})();
   addEventListener('mousemove',function(e){tx=e.clientX;ty=e.clientY;lastMv=Date.now();if(idle){idle=false;requestAnimationFrame(f)}},{passive:true});
 }else if(lamp){lamp.style.display='none'}
 var tt=document.getElementById('totop');
@@ -2481,17 +2617,24 @@ document.querySelectorAll('[data-go]').forEach(function(a){a.addEventListener('c
 
 <!-- Monochrome fog studio · low-res pixel WebGL backdrop -->
 <script type="importmap">
-{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}
+{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.min.js"}}
 </script>
 <script type="module">
-import * as THREE from 'three';
 (function(){
 "use strict";
 const canvas = document.getElementById('roomCanvas');
 if(!canvas) return;
-document.body.classList.add('has-room');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-let paused = reduceMotion;
+const saveData = !!(navigator.connection && navigator.connection.saveData);
+const cores = navigator.hardwareConcurrency || 8;
+/* Decorative scene only — skip it on reduced motion, data saver, or very weak hardware */
+if(reduceMotion || saveData || cores <= 2){
+  canvas.style.display='none';
+  var rt=document.getElementById('roomToggle'); if(rt) rt.style.display='none';
+  return;
+}
+function start(THREE){
+let paused = false;
 let sharp = false;
 
 /* ── fog toggle UI ─────────────────────────────────────────── */
@@ -2531,18 +2674,28 @@ const M = c => new THREE.MeshBasicMaterial({color:c, fog:true});
 const white=M(C.white), bone=M(C.bone), gray=M(C.gray), mid=M(C.mid), dark=M(C.dark), black=M(C.black);
 const edgeMat = new THREE.LineBasicMaterial({color:0x0a0a0a, transparent:true, opacity:.92, fog:true});
 
+/* reuse identical geometries instead of allocating one per mesh */
+const geoCache = new Map(), edgeCache = new Map();
 function box(w,h,d,mat,x=0,y=0,z=0,ry=0,rz=0){
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat);
+  const k='b'+w+'|'+h+'|'+d;
+  let g=geoCache.get(k);
+  if(!g){ g=new THREE.BoxGeometry(w,h,d); geoCache.set(k,g); }
+  const m = new THREE.Mesh(g, mat);
   m.position.set(x,y,z); m.rotation.y=ry; m.rotation.z=rz;
   return m;
 }
 function cyl(rt,rb,h,mat,x=0,y=0,z=0,seg=12,ry=0,rz=0){
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg), mat);
+  const k='c'+rt+'|'+rb+'|'+h+'|'+seg;
+  let g=geoCache.get(k);
+  if(!g){ g=new THREE.CylinderGeometry(rt,rb,h,seg); geoCache.set(k,g); }
+  const m = new THREE.Mesh(g, mat);
   m.position.set(x,y,z); m.rotation.y=ry; m.rotation.z=rz;
   return m;
 }
 function edge(mesh, mat=edgeMat){
-  const l = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 28), mat);
+  let g=edgeCache.get(mesh.geometry);
+  if(!g){ g=new THREE.EdgesGeometry(mesh.geometry, 28); edgeCache.set(mesh.geometry,g); }
+  const l = new THREE.LineSegments(g, mat);
   l.position.copy(mesh.position); l.rotation.copy(mesh.rotation); l.scale.copy(mesh.scale);
   l.frustumCulled = mesh.frustumCulled;
   return l;
@@ -2575,7 +2728,7 @@ scene.add(gridVoid); scene.add(gridPaper);
 
 /* ── the infinite staircase ────────────────────────────────── */
 const stairs = new THREE.Group(); scene.add(stairs);
-const stepW = 5.4, stepH = 0.26, stepD = 0.66, stepCount = 72, baseZ = -8.4;
+const stepW = 5.4, stepH = 0.26, stepD = 0.66, stepCount = 48, baseZ = -8.4;
 const stairMat = M(0xf8f8f8), riserMat = M(0x777777), lipMat = M(0x121212), railMat = M(0x6a6a6a);
 const leftProfile = [], rightProfile = [];
 for(let i=0;i<stepCount;i++){
@@ -2657,7 +2810,7 @@ function addFigure(parent,x,z,s=1,baseY=0,rot=Math.PI){
 ].forEach(([x,z,s])=>addFigure(stairs,x,z,s,.14,Math.PI));
 
 /* climbers already on the stair, facing the fog */
-[[0,9,.72],[-1.3,17,.66],[1.4,26,.62],[0,37,.56],[0.9,48,.5]].forEach(([x,i,s])=>{
+[[0,9,.72],[-1.3,17,.66],[1.4,26,.62],[0,37,.56],[0.9,40,.5]].forEach(([x,i,s])=>{
   const top=(i+1)*stepH;
   addFigure(stairs,x,baseZ-i*stepD+stepD/2,s,top,Math.PI);
 });
@@ -2747,11 +2900,13 @@ place(makeSeesaw(),6.7,-6.9,-.15);
 place(makeClimber(),8.5,-1.2,-.10);
 place(makeSandbox(),-8.9,-2.0,.15);
 
-/* repeated fragments, swallowed by fog */
-place(makeSwing(),-13.5,-18,.45,.72);
-place(makeSlide(),12.5,-23,-.35,.62);
-place(makeRoundabout(),-18.5,-29,.1,.55);
-place(makeClimber(),15.0,-16,.2,.55);
+/* repeated fragments, swallowed by fog — desktop only */
+if(!lowPower){
+  place(makeSwing(),-13.5,-18,.45,.72);
+  place(makeSlide(),12.5,-23,-.35,.62);
+  place(makeRoundabout(),-18.5,-29,.1,.55);
+  place(makeClimber(),15.0,-16,.2,.55);
+}
 
 /* ── a faint white destination in the fog ──────────────────── */
 function glowTexture(){
@@ -2825,7 +2980,7 @@ function frame(now){
   requestAnimationFrame(frame);
   if(document.hidden) return;
   if(paused && document.body.dataset.roomOff==='1') return;
-  if(now && now-lastFrame < 33) return;
+  if(now && now-lastFrame < (lowPower ? 45 : 33)) return;
   lastFrame = now || 0;
   const dt = Math.min(clock.getDelta(),.05);
   const t = clock.elapsedTime;
@@ -2859,7 +3014,23 @@ function frame(now){
   }
   renderer.render(scene,camera);
 }
+/* render once before revealing, so the deferred canvas never flashes dark */
+camera.position.set(0, innerWidth<700 ? 2.7 : 2.2, innerWidth<700 ? 14.5 : 9.9);
+camera.lookAt(0, innerWidth<700 ? 6.0 : 5.6, -16);
+renderer.render(scene,camera);
+document.body.classList.add('has-room');
 requestAnimationFrame(frame);
+}
+
+/* Load Three.js and build the scene only when the page is idle */
+function boot(){
+  import('three').then(function(mod){ start(mod); }).catch(function(){
+    canvas.style.display='none';
+    var rt=document.getElementById('roomToggle'); if(rt) rt.style.display='none';
+  });
+}
+if('requestIdleCallback' in window){ requestIdleCallback(boot,{timeout:3000}); }
+else { setTimeout(boot,1500); }
 })();
 
 </script>
