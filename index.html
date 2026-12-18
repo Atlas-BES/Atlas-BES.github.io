@@ -26,6 +26,7 @@
   <canvas id="roomCanvas" aria-hidden="true"></canvas>
   <div class="pixel-grid" aria-hidden="true"></div>
   <div class="fog-field" aria-hidden="true"><div class="fog-band f1"></div><div class="fog-band f2"></div><div class="fog-band f3"></div></div>
+  <canvas id="crowCanvas" aria-hidden="true"></canvas>
   <div id="roomOverlay" aria-hidden="true"></div>
   <div id="roomVignette" aria-hidden="true"></div>
   <div class="room-glow rg1" aria-hidden="true"></div><div class="room-glow rg2" aria-hidden="true"></div><div class="room-glow rg3" aria-hidden="true"></div>
@@ -37,43 +38,74 @@
 
   <!-- ── Cover / Prologue ─────────────────────────────────────── -->
   <header id="hero" class="hero" aria-labelledby="hero-title">
+    <div class="page-id" aria-label="Atlas profile">
+      <span class="page-id-name">Atlas</span>
+      <span class="page-id-role">Tech Extremist · DIY, chess &amp; design</span>
+      <span class="page-id-stats">♟ <span id="m-repos">—</span> repos · ★ <span id="m-stars">—</span> · <span id="m-followers">—</span> followers</span>
+    </div>
     <div class="hero-inner">
-      <div class="hero-eyebrow">
-        <span class="badge"><span class="badge-arrow" aria-hidden="true"></span>PROLOGUE<span class="badge-arrow flip" aria-hidden="true"></span></span>
-        <span class="eyebrow">A SIGNAL · FIVE CHAPTERS</span>
-        <span class="eyebrow-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+      <div class="hero-orbit-stage">
+        <svg class="hero-orbit" viewBox="0 0 280 150" role="img" aria-label="Builder ◆ DIY Projects ◆ Creative Design">
+          <defs>
+            <path id="orbitPath" d="M 28 75 A 112 41 0 1 1 252 75 A 112 41 0 1 1 28 75 Z" />
+          </defs>
+          <ellipse class="orbit-track" cx="140" cy="75" rx="112" ry="41" />
+          <text class="orbit-text">
+            <textPath id="orbitTextPath" href="#orbitPath" startOffset="2%">Builder ◆ DIY Projects ◆ Creative Design ◆ Builder ◆ DIY Projects ◆ Creative Design ◆</textPath>
+          </text>
+        </svg>
+        <h1 class="hero-name" id="hero-title" data-text="ATLAS" aria-label="ATLAS">
+          <span class="hero-glitch" aria-hidden="true">ATLAS</span>
+          <span class="hero-core" aria-hidden="true">ATLAS</span>
+        </h1>
       </div>
-
-      <h1 class="hero-name" id="hero-title" data-text="ATLAS" aria-label="ATLAS">
-        <span class="hero-glitch" aria-hidden="true">ATLAS</span>
-        <span class="hero-core" aria-hidden="true">ATLAS</span>
-      </h1>
-
-      <p class="hero-tagline">Builder <span class="diamond" aria-hidden="true">◆</span> DIY Projects <span class="diamond" aria-hidden="true">◆</span> Creative Design</p>
-      <p class="hero-bio">Open-source patches and DIY builds. Chess engines<br>in monochrome.</p>
 
       <nav class="nav-pill" aria-label="Primary">
         <a href="#hero" class="active" aria-current="page">Home</a>
-        <a href="#board">Board</a>
-        <a href="#projects">Browse Projects</a>
-        <a href="#videos">Videos</a>
-        <a href="https://www.youtube.com/@AtlasBES" target="_blank" rel="noopener">YouTube</a>
-        <a href="https://github.com/Atlas-BES" target="_blank" rel="noopener">GitHub</a>
-        <button id="themeToggle" type="button" aria-label="Switch to void fog theme">VOID</button>
+        <a href="#board" class="nav-icon" aria-label="Board" title="Board">
+          <svg class="nav-ico" viewBox="0 0 16 16" aria-hidden="true">
+            <rect x="1.5" y="1.5" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"/>
+            <rect x="2.6" y="2.6" width="5.2" height="5.2" fill="currentColor"/>
+            <rect x="8.2" y="8.2" width="5.2" height="5.2" fill="currentColor"/>
+          </svg>
+          <span class="nav-label">Board</span>
+        </a>
+        <a href="#projects" class="nav-icon" aria-label="Browse Projects" title="Browse Projects">
+          <svg class="nav-ico" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M1.5 3.5h4.3l1.5 1.9h7.2v7.1h-13z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="miter"/>
+          </svg>
+          <span class="nav-label">Browse Projects</span>
+        </a>
+        <a href="#videos" class="nav-icon" aria-label="Videos" title="Videos">
+          <svg class="nav-ico" viewBox="0 0 16 16" aria-hidden="true">
+            <rect x="1.5" y="4.2" width="8.6" height="7.6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M10.1 7.2 14.5 4.7v6.6l-4.4-2.5z" fill="currentColor"/>
+          </svg>
+          <span class="nav-label">Videos</span>
+        </a>
+        <a href="https://www.youtube.com/@AtlasBES" class="nav-icon" target="_blank" rel="noopener" aria-label="YouTube" title="YouTube">
+          <svg class="nav-ico" viewBox="0 0 16 16" aria-hidden="true">
+            <path fill-rule="evenodd" clip-rule="evenodd" fill="currentColor" d="M3.1 3.2h9.8c1.15 0 2.1.95 2.1 2.1v5.4c0 1.15-.95 2.1-2.1 2.1H3.1C1.95 12.8 1 11.85 1 10.7V5.3c0-1.15.95-2.1 2.1-2.1zM6.2 5.6L10.4 8 6.2 10.4z"/>
+          </svg>
+          <span class="nav-label">YouTube</span>
+        </a>
+        <a href="https://github.com/Atlas-BES" class="nav-icon" target="_blank" rel="noopener" aria-label="GitHub" title="GitHub">
+          <svg class="nav-ico" viewBox="0 0 16 16" aria-hidden="true">
+            <path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
+          </svg>
+          <span class="nav-label">GitHub</span>
+        </a>
+        <button id="themeToggle" type="button" aria-label="Switch to void fog theme" title="Toggle theme">
+          <svg class="nav-ico ico-moon" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M14 8.53A6 6 0 1 1 7.47 2a4.67 4.67 0 0 0 6.53 6.53z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          </svg>
+          <svg class="nav-ico ico-sun" viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="8" cy="8" r="2.9" fill="none" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M8 1.2v1.7M8 13.1v1.7M1.2 8h1.7M13.1 8h1.7M3.2 3.2l1.2 1.2M11.6 11.6l1.2 1.2M12.8 3.2l-1.2 1.2M4.4 11.6l-1.2 1.2" stroke="currentColor" stroke-width="1.5"/>
+          </svg>
+        </button>
       </nav>
 
-      <div class="hero-cards">
-        <article class="panel avatar-card" aria-label="Profile">
-          <h2 class="avatar-title">Atlas</h2>
-          <p class="avatar-role">Tech Extremist · DIY, chess &amp; design</p>
-          <p class="avatar-meta">♟ <span id="m-repos">—</span> repos · ★ <span id="m-stars">—</span> · <span id="m-followers">—</span> followers</p>
-        </article>
-        <article class="panel mini-stats" aria-label="GitHub at a glance">
-          <div class="mini"><b id="m-repos-2">—</b><span>REPOS</span></div>
-          <div class="mini"><b id="m-stars-2">—</b><span>STARS</span></div>
-          <div class="mini"><b id="m-followers-2">—</b><span>FOLLOWERS</span></div>
-        </article>
-      </div>
     </div>
   </header>
 
@@ -366,6 +398,99 @@
   <button type="button" id="totop" aria-label="Back to top">↑</button>
   <button type="button" id="roomToggle" aria-label="Toggle fog and 3D room"><span class="dotpulse"></span><span id="roomToggleLabel">FOG · SOFT</span></button>
 
+  <!-- ── Hanging monocle ornament (top right) ── -->
+  <div class="monocle" aria-hidden="true">
+    <svg viewBox="0 0 200 500" role="presentation" focusable="false">
+      <defs>
+        <radialGradient id="monocleLensGrad" cx="38%" cy="28%" r="80%">
+          <stop offset="0" stop-color="currentColor" stop-opacity=".18"/>
+          <stop offset=".55" stop-color="currentColor" stop-opacity=".05"/>
+          <stop offset="1" stop-color="currentColor" stop-opacity=".16"/>
+        </radialGradient>
+        <pattern id="monocleDots" width="5" height="5" patternUnits="userSpaceOnUse">
+          <circle cx="1" cy="1" r=".85" fill="currentColor"/>
+        </pattern>
+        <clipPath id="monocleLensClip">
+          <circle cx="100" cy="402" r="59.5"/>
+        </clipPath>
+      </defs>
+
+      <!-- top anchor plate + ring -->
+      <path d="M84 0h32v7q0 7-7 7H91q-7 0-7-7z" fill="currentColor"/>
+      <circle cx="100" cy="8" r="2.1" fill="var(--mono-cut)"/>
+      <circle cx="100" cy="17" r="5.2" fill="none" stroke="currentColor" stroke-width="2.4"/>
+
+      <!-- chain: alternating flat ovals and edge-on links (re-laid along a curve by the physics script) -->
+      <g id="monocleChain" fill="none" stroke="currentColor" stroke-width="2.3">
+        <ellipse cx="0" cy="0" rx="5.4" ry="8.8" transform="translate(102.8 30) rotate(-10)"/>
+        <rect x="-2" y="-7.4" width="4" height="14.8" rx="2" transform="translate(104 50) rotate(9)" stroke-width="2.1"/>
+        <ellipse cx="0" cy="0" rx="5.4" ry="8.8" transform="translate(104.5 70) rotate(-7)"/>
+        <rect x="-2" y="-7.4" width="4" height="14.8" rx="2" transform="translate(104.1 90) rotate(8)" stroke-width="2.1"/>
+        <ellipse cx="0" cy="0" rx="5.4" ry="8.8" transform="translate(103 110) rotate(-6)"/>
+        <rect x="-2" y="-7.4" width="4" height="14.8" rx="2" transform="translate(101.3 130) rotate(7)" stroke-width="2.1"/>
+        <ellipse cx="0" cy="0" rx="5.4" ry="8.8" transform="translate(99.3 150) rotate(-8)"/>
+        <rect x="-2" y="-7.4" width="4" height="14.8" rx="2" transform="translate(97.5 170) rotate(7)" stroke-width="2.1"/>
+        <ellipse cx="0" cy="0" rx="5.4" ry="8.8" transform="translate(96.1 190) rotate(-6)"/>
+        <rect x="-2" y="-7.4" width="4" height="14.8" rx="2" transform="translate(95.5 210) rotate(7)" stroke-width="2.1"/>
+        <ellipse cx="0" cy="0" rx="5.4" ry="8.8" transform="translate(95.8 230) rotate(-6)"/>
+        <rect x="-2" y="-7.4" width="4" height="14.8" rx="2" transform="translate(96.8 250) rotate(6)" stroke-width="2.1"/>
+        <ellipse cx="0" cy="0" rx="5.4" ry="8.8" transform="translate(98.5 270) rotate(-7)"/>
+        <rect x="-2" y="-7.4" width="4" height="14.8" rx="2" transform="translate(100.4 290) rotate(5)" stroke-width="2.1"/>
+      </g>
+
+      <!-- monocle body — positioned and rotated around its hang point by the physics script -->
+      <g id="monocleBody">
+      <!-- jump rings + soldered lug -->
+      <circle cx="100" cy="302" r="5.4" fill="none" stroke="currentColor" stroke-width="2.4"/>
+      <circle cx="100" cy="313" r="4.2" fill="none" stroke="currentColor" stroke-width="2.2"/>
+      <path d="M92.5 334c0-12 3-16 7.5-16s7.5 4 7.5 16z" fill="currentColor"/>
+      <circle cx="100" cy="325.5" r="2.4" fill="var(--mono-cut)"/>
+
+      <!-- knurled outer edge -->
+      <circle cx="100" cy="402" r="71.5" fill="none" stroke="currentColor" stroke-width="4.5" stroke-dasharray="2 4.4" opacity=".85"/>
+      <!-- solid rim band -->
+      <circle cx="100" cy="402" r="64.5" fill="none" stroke="currentColor" stroke-width="11"/>
+      <!-- bevel lines -->
+      <circle cx="100" cy="402" r="63.5" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".55"/>
+      <circle cx="100" cy="402" r="60.5" fill="none" stroke="currentColor" stroke-width="1" opacity=".35"/>
+      <!-- polished glints on rim -->
+      <path d="M36.6 378.9A67.5 67.5 0 0 1 71.5 340.8" fill="none" stroke="var(--mono-cut)" stroke-width="2.4" stroke-linecap="round" opacity=".85"/>
+      <path d="M128.5 463.2A67.5 67.5 0 0 0 151.7 445.4" fill="none" stroke="var(--mono-cut)" stroke-width="1.8" stroke-linecap="round" opacity=".45"/>
+      <!-- rim screws -->
+      <g stroke="currentColor" stroke-width="1.4">
+        <g transform="translate(145.6 447.6)"><circle r="3.1" fill="var(--mono-cut)"/><line x1="-1.8" y1="0" x2="1.8" y2="0" transform="rotate(45)" stroke-width="1"/></g>
+        <g transform="translate(54.4 447.6)"><circle r="3.1" fill="var(--mono-cut)"/><line x1="-1.8" y1="0" x2="1.8" y2="0" transform="rotate(-20)" stroke-width="1"/></g>
+        <g transform="translate(54.4 356.4)"><circle r="3.1" fill="var(--mono-cut)"/><line x1="-1.8" y1="0" x2="1.8" y2="0" transform="rotate(70)" stroke-width="1"/></g>
+        <g transform="translate(145.6 356.4)"><circle r="3.1" fill="var(--mono-cut)"/><line x1="-1.8" y1="0" x2="1.8" y2="0" transform="rotate(10)" stroke-width="1"/></g>
+      </g>
+
+      <!-- lens -->
+      <circle cx="100" cy="402" r="59.5" fill="url(#monocleLensGrad)"/>
+      <g clip-path="url(#monocleLensClip)">
+        <rect x="40" y="342" width="120" height="120" fill="url(#monocleDots)" opacity=".2"/>
+        <g class="monocle-glare">
+          <rect x="56" y="320" width="20" height="190" fill="var(--mono-glint)" opacity=".28" transform="rotate(27 100 402)"/>
+          <rect x="82" y="320" width="7" height="190" fill="var(--mono-glint)" opacity=".22" transform="rotate(27 100 402)"/>
+        </g>
+        <!-- curved reflections -->
+        <path d="M56 380a46 46 0 0 1 37-28" fill="none" stroke="var(--mono-glint)" stroke-width="3.2" stroke-linecap="round" opacity=".6"/>
+        <path d="M62 391a38 38 0 0 1 9-15" fill="none" stroke="var(--mono-glint)" stroke-width="1.6" stroke-linecap="round" opacity=".45"/>
+        <!-- etched reticle -->
+        <g fill="none" stroke="currentColor" opacity=".3">
+          <path d="M100 389l13 13-13 13-13-13z" stroke-width="1.2"/>
+          <path d="M100 378v7M100 419v7M76 402h7M117 402h7" stroke-width="1.1"/>
+        </g>
+        <circle cx="100" cy="402" r="2" fill="currentColor" opacity=".35"/>
+        <!-- inner shadow -->
+        <path d="M124 447a49 49 0 0 0 22-33" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" opacity=".22"/>
+        <!-- sparkles -->
+        <path d="M78 358l2.4 7.6L88 368l-7.6 2.4L78 378l-2.4-7.6L68 368l7.6-2.4z" fill="var(--mono-glint)" opacity=".9"/>
+        <path d="M124 375.5l1.6 4.9 4.9 1.6-4.9 1.6-1.6 4.9-1.6-4.9-4.9-1.6 4.9-1.6z" fill="var(--mono-glint)" opacity=".55"/>
+      </g>
+      </g>
+    </svg>
+  </div>
+
 
   <!-- ── Original animated background: dust + 3D fog room ── -->
 <script src="assets/vendor/three.global.js"></script>
@@ -379,6 +504,692 @@ var P=['♔','♕','♖','♗','♘','♙'],ps=[];for(var i=0;i<(innerWidth<700?
 function BPpick(){return P[Math.floor(Math.random()*P.length)]}var vis=true,focus=true,last=0;document.addEventListener('visibilitychange',function(){vis=!document.hidden});addEventListener('blur',function(){focus=false});addEventListener('focus',function(){focus=true;last=0});
 (function loop(t){requestAnimationFrame(loop);if(!vis||!focus||!t||t-last<gap)return;last=t;cx.clearRect(0,0,cv.width,cv.height);cx.fillStyle='#8a8a8a';cx.textAlign='center';cx.textBaseline='middle';for(var k=0;k<ps.length;k++){var p=ps[k];p.x+=p.vx;p.y+=p.vy;p.r+=p.rv;if(p.x<-60)p.x=cv.width+60;if(p.x>cv.width+60)p.x=-60;if(p.y<-60)p.y=cv.height+60;if(p.y>cv.height+60)p.y=-60;cx.save();cx.translate(p.x,p.y);cx.rotate(p.r*Math.PI/180);cx.globalAlpha=p.a;cx.font=p.s+'px serif';cx.fillText(p.t,0,0);cx.restore()}})();
 }catch(e){}})();
+</script>
+
+<!-- ── Moving crows overlay — ink silhouettes, blurred near wings, feathers and red embers ── -->
+<script>
+(function(){
+"use strict";
+const canvas = document.getElementById('crowCanvas');
+if(!canvas) return;
+const cx = canvas.getContext('2d');
+if(!cx){ canvas.style.display='none'; return; }
+
+const rm = matchMedia('(prefers-reduced-motion: reduce)');
+const lowPower = document.documentElement.classList.contains('low-power') ||
+  !!(navigator.connection && navigator.connection.saveData) ||
+  (navigator.hardwareConcurrency || 8) <= 4 || innerWidth < 700;
+const FRAMES = lowPower ? 12 : 20;
+
+let VW = Math.max(1, innerWidth), VH = Math.max(1, innerHeight), DPR = 1;
+function resize(){
+  VW = Math.max(1, innerWidth);
+  VH = Math.max(1, innerHeight);
+  DPR = lowPower ? 0.75 : Math.min(window.devicePixelRatio || 1, VW > 1500 ? 1 : 1.5);
+  canvas.width = Math.round(VW * DPR);
+  canvas.height = Math.round(VH * DPR);
+}
+
+/* ── silhouette geometry (unit coords: crow faces +X, wings along -Y) ── */
+function wingShape(c, L, flex){
+  const f = flex || 0;
+  c.beginPath();
+  c.moveTo(0.14, 0.04);
+  c.bezierCurveTo(0.17, -L*0.34, 0.12 + f*0.06, -L*0.76, 0.02 + f*0.10, -L);
+  const fingers = 5;
+  for(let i=0;i<fingers;i++){
+    const t = i / fingers;
+    const y0 = -L * (0.985 - t * 0.66);
+    const y1 = -L * (0.915 - t * 0.66);
+    const bx = -0.02 - t * 0.13;
+    const tx = bx - 0.13 - t * 0.08 + f * 0.03;
+    const ty = y1 + f * L * (0.05 + t * 0.03);
+    c.quadraticCurveTo(bx - 0.07, y0 + f*L*0.03, tx, ty);
+    c.quadraticCurveTo(bx - 0.02, ty + L*0.055, bx + 0.045, ty + L*0.035);
+  }
+  c.quadraticCurveTo(-0.30, -L*0.24, -0.21, -L*0.05);
+  c.quadraticCurveTo(-0.19, 0.02, -0.16, 0.06);
+  c.closePath();
+  c.fill();
+}
+
+function drawWing(c, span, phase, alpha, rootX, rootY){
+  const L = 0.98 * span;
+  const lift = Math.sin(phase);
+  const flex = Math.sin(phase - 0.85);
+  const ang = 0.50 + lift * 1.42 + flex * 0.16;
+  const foreshorten = 0.96 - 0.34 * Math.abs(Math.cos(phase));
+  c.save();
+  c.translate(rootX === undefined ? 0.04 : rootX, rootY === undefined ? -0.07 : rootY);
+  c.rotate(ang);
+  c.scale(1, foreshorten);
+  const prev = c.globalAlpha;
+  c.globalAlpha = prev * alpha;
+  wingShape(c, L, flex);
+  c.globalAlpha = prev;
+  c.restore();
+}
+
+function drawCrow(c, s, phase, color){
+  c.save();
+  c.scale(s, s);
+  c.fillStyle = color;
+
+  /* body motion synced to the wingbeat */
+  const bodyBob = Math.sin(phase + 0.5) * 0.055;
+  const bodyPitch = Math.sin(phase - 0.2) * 0.10;
+  const stretch = 1 + Math.sin(phase + 0.9) * 0.05;
+  const chest = Math.sin(phase - 0.4) * 0.035;
+  const shoulderX = 0.04;
+  const shoulderY = -0.07 + bodyBob;
+
+  /* far wing — behind everything, offset phase */
+  drawWing(c, 0.90, phase + 2.2, 0.62, shoulderX + 0.03, shoulderY - 0.02);
+
+  c.save();
+  c.translate(0, bodyBob);
+  c.rotate(bodyPitch);
+
+  /* tail — fans and wags with the stroke */
+  const tailWag = Math.sin(phase + 1.1) * 0.26;
+  const tailSpread = 0.86 + 0.22 * Math.sin(phase + 0.6);
+  c.save();
+  c.translate(-0.38, 0.02);
+  c.rotate(tailWag);
+  c.beginPath();
+  c.moveTo(-0.02, -0.10);
+  c.lineTo(-0.40, -0.20 * tailSpread - 0.02);
+  c.lineTo(-0.56, -0.04 * tailSpread);
+  c.lineTo(-0.53, 0.10 * tailSpread);
+  c.lineTo(-0.40, 0.19 * tailSpread);
+  c.lineTo(-0.02, 0.10);
+  c.closePath();
+  c.fill();
+  c.restore();
+
+  /* body — stretches and ripples */
+  c.save();
+  c.scale(stretch, 1);
+  c.beginPath();
+  c.moveTo(0.38, -0.05);
+  c.bezierCurveTo(0.30, -0.17 - chest, -0.10, -0.19 - chest*0.6, -0.46, -0.09);
+  c.bezierCurveTo(-0.56, -0.05, -0.56, 0.07, -0.44, 0.11);
+  c.bezierCurveTo(-0.10, 0.21 + chest, 0.28, 0.14 + chest*0.5, 0.40, 0.03);
+  c.closePath();
+  c.fill();
+  c.restore();
+
+  /* head + neck — bobs against the body, beak caws */
+  const headBobY = Math.sin(phase - 0.9) * 0.045;
+  const headBobX = Math.cos(phase - 0.9) * 0.025;
+  const headPitch = Math.sin(phase + 0.2) * 0.14;
+  c.save();
+  c.translate(0.42 + headBobX, -0.03 + headBobY);
+  c.rotate(headPitch);
+  c.beginPath();
+  c.moveTo(-0.10, -0.09);
+  c.quadraticCurveTo(-0.22, 0.0, -0.10, 0.09);
+  c.closePath(); c.fill();
+  c.beginPath(); c.arc(0.02, 0, 0.115, 0, Math.PI * 2); c.fill();
+  const beakGap = 0.02 + 0.025 * (0.5 + 0.5 * Math.sin(phase + 0.7));
+  c.beginPath();
+  c.moveTo(0.08, -0.055);
+  c.lineTo(0.40, -0.01);
+  c.lineTo(0.09, 0.005);
+  c.closePath(); c.fill();
+  c.beginPath();
+  c.moveTo(0.08, 0.015);
+  c.lineTo(0.38, 0.015 + beakGap);
+  c.lineTo(0.09, 0.055);
+  c.closePath(); c.fill();
+  c.restore();
+
+  c.restore();
+
+  /* near wing */
+  drawWing(c, 1.0, phase, 1, shoulderX, shoulderY);
+
+  c.restore();
+}
+
+/* ── cached sprites per theme ── */
+const caches = {};
+
+function buildCrowFrames(dark){
+  const color = dark ? '#d8d8d8' : '#0b0b0b';
+  const SIZE = lowPower ? 160 : 288;
+  const arr = [];
+  for(let i=0;i<FRAMES;i++){
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = SIZE;
+    const c = cv.getContext('2d');
+    c.translate(SIZE/2, SIZE/2);
+    drawCrow(c, SIZE / 2.55, (i / FRAMES) * Math.PI * 2, color);
+    arr.push(cv);
+  }
+  return arr;
+}
+
+function buildWingSprite(dark){
+  const color = dark ? '#cfcfcf' : '#0a0a0a';
+  const SIZE = lowPower ? 420 : 760;
+  const crisp = document.createElement('canvas');
+  crisp.width = crisp.height = SIZE;
+  const c = crisp.getContext('2d');
+  c.fillStyle = color;
+  c.translate(SIZE * 0.66, SIZE * 0.72);
+  c.scale(SIZE / 3.7, SIZE / 3.7);
+  wingShape(c, 2.35, 0);
+  const out = document.createElement('canvas');
+  out.width = out.height = SIZE;
+  const o = out.getContext('2d');
+  const blurPx = lowPower ? 4 : (dark ? 7 : 9);
+  if(typeof o.filter === 'string'){
+    o.filter = 'blur(' + blurPx + 'px)';
+    o.drawImage(crisp, 0, 0);
+  } else {
+    o.globalAlpha = 0.26;
+    for(let i=0;i<8;i++){
+      const a = i * Math.PI / 4;
+      o.drawImage(crisp, Math.cos(a) * blurPx * 0.6, Math.sin(a) * blurPx * 0.6);
+    }
+    o.globalAlpha = 1;
+    o.drawImage(crisp, 0, 0);
+  }
+  return out;
+}
+
+let themeKey = null, frames = null, wingSprite = null, pal = null;
+function ensureTheme(){
+  const dark = document.documentElement.dataset.theme === 'dark';
+  const key = dark ? 'dark' : 'light';
+  if(themeKey === key && frames) return;
+  themeKey = key;
+  if(!caches[key]) caches[key] = { frames: buildCrowFrames(dark), wing: buildWingSprite(dark) };
+  frames = caches[key].frames;
+  wingSprite = caches[key].wing;
+  pal = dark ? {
+    dark: true,
+    birdAlpha: 0.52,
+    wingAlpha: 0.26,
+    featherColor: '#d6d6d6',
+    featherAlpha: 0.38,
+    ember: '255, 96, 78',
+    emberAlpha: 0.62
+  } : {
+    dark: false,
+    birdAlpha: 0.96,
+    wingAlpha: 0.68,
+    featherColor: '#0c0c0c',
+    featherAlpha: 0.72,
+    ember: '205, 34, 26',
+    emberAlpha: 0.86
+  };
+}
+
+/* soft red ember glow sprite */
+const glowCv = (function(){
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 64;
+  const c = cv.getContext('2d');
+  const g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,110,92,.95)');
+  g.addColorStop(.35, 'rgba(255,72,56,.55)');
+  g.addColorStop(1, 'rgba(255,60,45,0)');
+  c.fillStyle = g;
+  c.fillRect(0, 0, 64, 64);
+  return cv;
+})();
+
+function rand(a, b){ return a + Math.random() * (b - a); }
+
+/* ── scene entities ── */
+const birds = [];
+const feathers = [];
+const embers = [];
+const nearWings = [
+  { cx: -0.01, cy: 0.88, size: 1.32, rot: -0.28, sway: 0.18, speed: 0.10, phase: 0.0, flip: 1, a: 1.0, dx: 0.035, dy: 0.025 },
+  { cx: 1.00, cy: 0.30, size: 1.28, rot: -1.05, sway: 0.18, speed: 0.08, phase: 2.2, flip: -1, a: 0.88, dx: 0.030, dy: 0.020 },
+  { cx: 0.78, cy: 1.08, size: 0.92, rot: 2.50, sway: 0.15, speed: 0.06, phase: 4.0, flip: 1, a: 0.55, dx: 0.025, dy: 0.020 }
+];
+
+function seedScene(){
+  birds.length = 0;
+  feathers.length = 0;
+  embers.length = 0;
+
+  const count = lowPower ? 16 : Math.max(22, Math.min(44, Math.round(VW * VH / 38000)));
+  for(let i=0;i<count;i++){
+    const depth = Math.random();
+    const left = Math.random() < 0.72;
+    const speed = (44 + depth * 165) * rand(0.85, 1.15);
+    birds.push({
+      x: rand(-80, VW + 80),
+      y: rand(-40, VH + 40),
+      vx: (left ? -1 : 1) * speed,
+      vy: speed * rand(-0.32, 0.32) * 0.42,
+      depth,
+      size: 16 + depth * depth * 104 + rand(-4, 12),
+      alpha: rand(0.72, 1) * (1 - depth * 0.18),
+      flapRate: rand(5.2, 8.8) * (0.9 + (1 - depth) * 0.25),
+      flap: Math.random() * Math.PI * 2,
+      glideSpeed: rand(0.35, 0.9),
+      glideOff: Math.random() * Math.PI * 2,
+      bob: rand(6, 16),
+      bobSpeed: rand(0.6, 1.4),
+      bobOff: Math.random() * Math.PI * 2
+    });
+  }
+
+  const fCount = lowPower ? 3 : 8;
+  for(let i=0;i<fCount;i++){
+    feathers.push({
+      x: rand(0, VW), y: rand(0, VH),
+      vx: rand(-26, -8), vy: rand(-4, 16),
+      size: rand(14, 34),
+      rot: Math.random() * Math.PI * 2,
+      spin: rand(-0.9, 0.9),
+      tumble: rand(0.5, 1.6),
+      phase: Math.random() * Math.PI * 2,
+      alpha: rand(0.3, 0.85),
+      pale: Math.random() < 0.12
+    });
+  }
+
+  const eCount = lowPower ? 16 : 46;
+  for(let i=0;i<eCount;i++){
+    let x = Math.random() * VW, y = Math.random() * VH;
+    if(Math.random() < 0.55){
+      if(Math.random() < 0.5) y = Math.random() < 0.5 ? rand(0, VH * 0.35) : rand(VH * 0.65, VH);
+      else x = Math.random() < 0.5 ? rand(0, VW * 0.28) : rand(VW * 0.72, VW);
+    }
+    embers.push({
+      x, y,
+      vx: rand(-16, -3), vy: rand(-10, 8),
+      r: rand(0.7, 2.1),
+      big: Math.random() < 0.18,
+      alpha: rand(0.35, 0.95),
+      phase: Math.random() * Math.PI * 2,
+      flicker: rand(1.2, 3.4)
+    });
+  }
+}
+
+/* ── pointer parallax ── */
+let mx = 0, my = 0, tmx = 0, tmy = 0;
+addEventListener('mousemove', e => {
+  tmx = (e.clientX / VW - 0.5) * 2;
+  tmy = (e.clientY / VH - 0.5) * 2;
+}, { passive: true });
+
+/* ── updates ── */
+function updateBirds(dt, t){
+  const margin = 140;
+  for(let i=0;i<birds.length;i++){
+    const b = birds[i];
+    /* wingbeat accelerates and eases for a gliding, pulsing rhythm */
+    b.flap += dt * b.flapRate * (0.72 + 0.5 * (0.5 + 0.5 * Math.sin(t * b.glideSpeed + b.glideOff)));
+    b.x += b.vx * dt;
+    b.y += (b.vy + Math.sin(t * b.bobSpeed + b.bobOff) * b.bob * 0.35 + Math.sin(b.flap) * b.size * 0.06) * dt;
+    if(b.vx < 0 && b.x < -margin){ b.x = VW + margin; b.y = rand(-40, VH + 40); }
+    if(b.vx > 0 && b.x > VW + margin){ b.x = -margin; b.y = rand(-40, VH + 40); }
+    if(b.y < -margin - 80) b.y = VH + margin;
+    if(b.y > VH + margin + 80) b.y = -margin;
+  }
+}
+
+function updateFeathers(dt){
+  for(let i=0;i<feathers.length;i++){
+    const f = feathers[i];
+    f.x += f.vx * dt;
+    f.y += f.vy * dt;
+    f.rot += f.spin * dt;
+    if(f.x < -60){ f.x = VW + 60; f.y = rand(0, VH); }
+    if(f.y > VH + 60) f.y = -60;
+    if(f.y < -60) f.y = VH + 60;
+  }
+}
+
+function updateEmbers(dt){
+  for(let i=0;i<embers.length;i++){
+    const e = embers[i];
+    e.x += e.vx * dt;
+    e.y += e.vy * dt;
+    if(e.x < -20){ e.x = VW + 20; e.y = rand(0, VH); }
+    if(e.x > VW + 20) e.x = -20;
+    if(e.y < -20) e.y = VH + 20;
+    if(e.y > VH + 20) e.y = -20;
+  }
+}
+
+/* ── drawing ── */
+function drawBirds(t){
+  for(let i=0;i<birds.length;i++){
+    const b = birds[i];
+    const phase = ((b.flap / (Math.PI * 2)) % 1 + 1) % 1;
+    const fi = Math.floor(phase * FRAMES) % FRAMES;
+    const beat = Math.sin(b.flap);
+    const stretchX = 1 + 0.05 * Math.sin(b.flap + 0.9);
+    const stretchY = 1 - 0.04 * Math.sin(b.flap + 0.9);
+    const size = b.size * (1 + 0.05 * beat + 0.03 * Math.sin(t * 1.7 + b.bobOff));
+    cx.save();
+    cx.translate(
+      b.x + mx * (6 + b.depth * 14),
+      b.y + my * (4 + b.depth * 10) + beat * b.size * 0.03
+    );
+    const tilt = Math.sin(t * 0.9 + b.bobOff) * 0.10 + Math.sin(b.flap + 0.4) * 0.07;
+    if(b.vx < 0){
+      cx.rotate(Math.atan2(-b.vy, -b.vx) + tilt);
+      cx.scale(-stretchX, stretchY);
+    } else {
+      cx.rotate(Math.atan2(b.vy, b.vx) + tilt);
+      cx.scale(stretchX, stretchY);
+    }
+    cx.globalAlpha = pal.birdAlpha * b.alpha;
+    cx.drawImage(frames[fi], -size/2, -size/2, size, size);
+    cx.restore();
+  }
+}
+
+function drawWingLayer(t){
+  const base = Math.max(VW, VH) * 0.55;
+  for(let i=0;i<nearWings.length;i++){
+    const w = nearWings[i];
+    const size = w.size * base;
+    const sx = Math.sin(t * w.speed + w.phase) * VW * w.dx;
+    const sy = Math.cos(t * w.speed * 0.8 + w.phase) * VH * w.dy;
+    const rot = w.rot + Math.sin(t * w.speed * 1.3 + w.phase) * w.sway;
+    cx.save();
+    cx.translate(w.cx * VW + sx + mx * 10, w.cy * VH + sy + my * 8);
+    cx.rotate(rot);
+    cx.scale(w.flip, 1);
+    cx.globalAlpha = pal.wingAlpha * w.a;
+    cx.drawImage(wingSprite, -size/2, -size/2, size, size);
+    cx.restore();
+  }
+}
+
+function drawFeather(f, t){
+  const wob = Math.sin(t * f.tumble + f.phase);
+  cx.save();
+  cx.translate(f.x + mx * 8, f.y + my * 6 + wob * 8);
+  cx.rotate(f.rot + wob * 0.4);
+  cx.scale(1, Math.cos(t * f.tumble * 0.7 + f.phase) * 0.55 + 0.65);
+  cx.globalAlpha = (f.pale ? (pal.dark ? 0.42 : 0.7) : pal.featherAlpha) * f.alpha;
+  cx.fillStyle = f.pale ? (pal.dark ? '#ededed' : '#1a1a1a') : pal.featherColor;
+  const s = f.size;
+  cx.beginPath();
+  cx.moveTo(-s * 0.55, 0);
+  cx.bezierCurveTo(-s * 0.2, -s * 0.24, s * 0.26, -s * 0.2, s * 0.55, 0);
+  cx.bezierCurveTo(s * 0.26, s * 0.18, -s * 0.2, s * 0.24, -s * 0.55, 0);
+  cx.closePath();
+  cx.fill();
+  cx.restore();
+}
+
+function drawEmbers(t){
+  for(let i=0;i<embers.length;i++){
+    const e = embers[i];
+    const flick = 0.55 + 0.45 * Math.sin(t * e.flicker + e.phase);
+    const a = pal.emberAlpha * e.alpha * flick;
+    const x = e.x + mx * 12, y = e.y + my * 9;
+    if(e.big){
+      const s = e.r * 11;
+      cx.globalAlpha = a * 0.7;
+      cx.drawImage(glowCv, x - s/2, y - s/2, s, s);
+    } else {
+      cx.globalAlpha = a;
+      cx.fillStyle = 'rgb(' + pal.ember + ')';
+      cx.beginPath();
+      cx.arc(x, y, e.r, 0, Math.PI * 2);
+      cx.fill();
+    }
+  }
+  cx.globalAlpha = 1;
+}
+
+function render(t, dt){
+  cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  cx.clearRect(0, 0, VW, VH);
+  if(!frames) return;
+  mx += (tmx - mx) * 0.08;
+  my += (tmy - my) * 0.08;
+  if(dt){
+    updateBirds(dt, t);
+    updateFeathers(dt);
+    updateEmbers(dt);
+  }
+  drawBirds(t);
+  drawWingLayer(t);
+  for(let i=0;i<feathers.length;i++) drawFeather(feathers[i], t);
+  drawEmbers(t);
+}
+
+/* ── animation loop ── */
+let running = false, last = 0;
+function loop(now){
+  if(!running) return;
+  requestAnimationFrame(loop);
+  if(document.hidden){ last = 0; return; }
+  if(!last) last = now;
+  if(now - last < (lowPower ? 50 : 32)) return;
+  const dt = Math.min((now - last) / 1000, 0.06);
+  last = now;
+  render(now / 1000, dt);
+}
+
+function bootCrows(){
+  ensureTheme();
+  seedScene();
+  if(rm.matches){
+    render(0, 0);
+    return;
+  }
+  running = true;
+  requestAnimationFrame(loop);
+}
+
+let resizeT = 0;
+addEventListener('resize', () => {
+  clearTimeout(resizeT);
+  resizeT = setTimeout(() => {
+    const oldW = VW, oldH = VH;
+    resize();
+    const sx = VW / oldW, sy = VH / oldH;
+    for(let i=0;i<birds.length;i++){ birds[i].x *= sx; birds[i].y *= sy; }
+    for(let i=0;i<feathers.length;i++){ feathers[i].x *= sx; feathers[i].y *= sy; }
+    for(let i=0;i<embers.length;i++){ embers[i].x *= sx; embers[i].y *= sy; }
+    render(performance.now() / 1000, 0);
+  }, 180);
+});
+
+new MutationObserver(() => {
+  ensureTheme();
+  if(rm.matches) render(0, 0);
+}).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+resize();
+bootCrows();
+})();
+</script>
+
+<!-- ── Monocle physics — chain pendulum: 2D bob (left / right / up), flexible links, body sway ── -->
+<script>
+(function(){
+"use strict";
+const el = document.querySelector('.monocle');
+if(!el) return;
+if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+const svg = el.querySelector('svg');
+const chainG = el.querySelector('#monocleChain');
+const bodyG = el.querySelector('#monocleBody');
+if(!svg || !chainG || !bodyG) return;
+const links = Array.from(chainG.children);
+const LINK_COUNT = links.length;
+
+/* geometry in SVG viewBox units (200 x 500) */
+const ANCHOR_X = 100, ANCHOR_Y = 17;
+const PIVOT_X = 100, PIVOT_Y = 302;       /* hang point on the monocle */
+const L = PIVOT_Y - ANCHOR_Y;              /* chain length (285) */
+const LENS_OFFSET = 100;                   /* pivot to lens centre */
+const COLLIDE_R = 73.5 + 34;               /* lens + rim + a little cursor aura */
+const G = 2000;                            /* gravity, svg units / s^2 */
+
+let active = false, scale = 1, originX = 0, originY = 0;
+
+/* chain end (monocle hang point) relative to anchor — full 2D rope particle */
+let bx = 0, by = L, bvx = 0, bvy = 0;
+let beta = 0, betaV = 0;                   /* monocle body swing around its pivot */
+let prevBvx = 0;
+
+let lastScrollY = window.scrollY, scrollDelta = 0;
+let mx = 0, my = 0, pmx = 0, pmy = 0, vx = 0, vy = 0, ptrOn = false, lastPtrT = 0;
+
+function measure(){
+  const r = svg.getBoundingClientRect();
+  active = r.width > 4 && getComputedStyle(el).display !== 'none';
+  if(!active) return;
+  scale = r.width / 200;                  /* CSS px per SVG unit */
+  originX = r.left;
+  originY = r.top;
+}
+addEventListener('resize', measure);
+
+addEventListener('scroll', () => {
+  const y = window.scrollY;
+  scrollDelta += y - lastScrollY;
+  lastScrollY = y;
+}, { passive: true });
+
+addEventListener('pointermove', e => {
+  const now = performance.now();
+  if(ptrOn && now > lastPtrT){
+    const dt = Math.max(1, now - lastPtrT) / 1000;
+    vx = (e.clientX - pmx) / dt;
+    vy = (e.clientY - pmy) / dt;
+  }
+  pmx = mx = e.clientX;
+  pmy = my = e.clientY;
+  ptrOn = true;
+  lastPtrT = now;
+}, { passive: true });
+document.documentElement.addEventListener('pointerleave', () => {
+  ptrOn = false; vx = 0; vy = 0;
+});
+
+function setLink(i, x, y, ux, uy){
+  /* local +Y points down the link; align it with the chain tangent */
+  const deg = Math.atan2(-ux, uy) * 180 / Math.PI + (i % 2 ? 7 : -7);
+  links[i].setAttribute('transform',
+    'translate(' + x.toFixed(2) + ' ' + y.toFixed(2) + ') rotate(' + deg.toFixed(2) + ')');
+}
+
+let last = 0;
+function step(now){
+  requestAnimationFrame(step);
+  if(!active){ scrollDelta = 0; return; }
+  if(document.hidden){ last = 0; return; }
+  if(!last) last = now;
+  const dt = Math.min((now - last) / 1000, 0.05);
+  last = now;
+  const t = now / 1000;
+
+  /* scroll momentum: sideways kick plus a slight upward jolt that slackens the chain */
+  if(scrollDelta !== 0){
+    const d = Math.max(-200, Math.min(200, scrollDelta));
+    bvx += d * 1.9;
+    bvy -= Math.abs(d) * 0.55;
+    scrollDelta = 0;
+  }
+
+  vx *= Math.exp(-6 * dt);
+  vy *= Math.exp(-6 * dt);
+
+  /* gravity + faint ambient breeze + air drag */
+  bvx += (Math.sin(t * 0.55) * 75 + Math.sin(t * 1.1 + 1.3) * 30) * dt;
+  bvy += G * dt;
+  const drag = Math.exp(-0.9 * dt);
+  bvx *= drag; bvy *= drag;
+
+  /* current pivot + lens centre in SVG coords */
+  const penX = ANCHOR_X + bx, penY = ANCHOR_Y + by;
+  const lensX = penX - LENS_OFFSET * Math.sin(beta);
+  const lensY = penY + LENS_OFFSET * Math.cos(beta);
+
+  /* pointer collision in SVG space — pushes the chain end in any direction */
+  let collTorque = 0;
+  if(ptrOn && scale > 0){
+    const msx = (mx - originX) / scale;
+    const msy = (my - originY) / scale;
+    const dx = msx - lensX, dy = msy - lensY;
+    const dist = Math.hypot(dx, dy) || 0.001;
+    if(dist < COLLIDE_R){
+      const nx = dx / dist, ny = dy / dist;
+      const force = 1 - dist / COLLIDE_R;
+      const pvx = Math.max(-1800, Math.min(1800, vx)) / scale;
+      const pvy = Math.max(-1800, Math.min(1800, vy)) / scale;
+      /* repulsion away from pointer (left, right, and up) */
+      bvx += -nx * force * 2300 * dt;
+      bvy += -ny * force * 2300 * dt;
+      bx += -nx * force * 55 * dt;
+      by += -ny * force * 55 * dt;
+      /* transfer pointer momentum */
+      bvx += pvx * force * 0.10;
+      bvy += pvy * force * 0.10;
+      /* torque on the monocle body around its hang point */
+      const rx = lensX - penX, ry = lensY - penY;
+      const fx = -nx * force * 1800, fy = -ny * force * 1800;
+      collTorque = (rx * fy - ry * fx) / (LENS_OFFSET * LENS_OFFSET);
+    }
+  }
+
+  /* rope constraint: can go slack, never stretches past L */
+  bx += bvx * dt;
+  by += bvy * dt;
+  const d = Math.hypot(bx, by) || 0.001;
+  if(d > L){
+    const ux = bx / d, uy = by / d;
+    bx = ux * L; by = uy * L;
+    const rad = bvx * ux + bvy * uy;
+    if(rad > 0){ bvx -= rad * ux; bvy -= rad * uy; }
+  }
+
+  /* monocle body dangles and swings on the end of the chain */
+  const ax = Math.max(-4000, Math.min(4000, (bvx - prevBvx) / Math.max(dt, 0.001)));
+  prevBvx = bvx;
+  betaV += (-16 * Math.sin(beta) - 2.3 * betaV - (ax / LENS_OFFSET) * 0.55 * Math.cos(beta) + collTorque) * dt;
+  beta += betaV * dt;
+  if(beta > 0.9){ beta = 0.9; betaV *= -0.3; }
+  if(beta < -0.9){ beta = -0.9; betaV *= -0.3; }
+
+  /* place the monocle body at the chain end, rotated around its hang point */
+  bodyG.setAttribute('transform',
+    'translate(' + bx.toFixed(2) + ' ' + (by - L).toFixed(2) + ') rotate(' +
+    (beta * 180 / Math.PI).toFixed(2) + ' ' + PIVOT_X + ' ' + PIVOT_Y + ')');
+
+  /* drape the chain links along a sagging curve from anchor to pivot */
+  const px = ANCHOR_X + bx, py = ANCHOR_Y + by;
+  const dist = Math.hypot(bx, by) || 1;
+  const sag = Math.sqrt(Math.max(0, L * L - dist * dist)) * 0.32;
+  const bow = Math.max(-16, Math.min(16, -bvx * 0.03));
+  const cx = (ANCHOR_X + px) / 2 + bow;
+  const cy = (ANCHOR_Y + py) / 2 + sag;
+  const t0 = 0.055, t1 = 0.945;
+  for(let i = 0; i < LINK_COUNT; i++){
+    const u = t0 + (t1 - t0) * (LINK_COUNT === 1 ? 0.5 : i / (LINK_COUNT - 1));
+    const a = (1 - u) * (1 - u), b = 2 * (1 - u) * u, c = u * u;
+    const lx = a * ANCHOR_X + b * cx + c * px;
+    const ly = a * ANCHOR_Y + b * cy + c * py;
+    let tx = 2 * (1 - u) * (cx - ANCHOR_X) + 2 * u * (px - cx);
+    let ty = 2 * (1 - u) * (cy - ANCHOR_Y) + 2 * u * (py - cy);
+    const tl = Math.hypot(tx, ty) || 1;
+    setLink(i, lx, ly, tx / tl, ty / tl);
+  }
+}
+
+measure();
+requestAnimationFrame(step);
+})();
 </script>
 
 <script>

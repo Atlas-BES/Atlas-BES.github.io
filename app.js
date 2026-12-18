@@ -23,8 +23,8 @@ function applyTheme(theme, persist = true) {
   document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
   const btn = $('#themeToggle');
   if (btn) {
-    btn.textContent = dark ? 'PAPER' : 'VOID';
     btn.setAttribute('aria-label', dark ? 'Switch to paper fog theme' : 'Switch to void fog theme');
+    btn.title = dark ? 'Switch to paper theme' : 'Switch to void theme';
   }
   const meta = $('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', dark ? '#070707' : '#cfcfcf');
@@ -122,6 +122,38 @@ function initLamp() {
   } else if (lamp) {
     lamp.style.display = 'none';
   }
+}
+
+/* ────────────────────────────────────────────────────────────────
+   3b. Orbit tagline — tagline circles ATLAS on an elliptical ring
+   ──────────────────────────────────────────────────────────────── */
+function initOrbit() {
+  var tp = document.getElementById('orbitTextPath');
+  if (!tp) return;
+  if (reducedMotion.matches) {
+    tp.setAttribute('startOffset', '2%');
+    return;
+  }
+  var hero = document.getElementById('hero');
+  var visible = true;
+  if (hero && 'IntersectionObserver' in window) {
+    new IntersectionObserver(function (entries) {
+      visible = entries[0].isIntersecting;
+    }, { rootMargin: '80px' }).observe(hero);
+  }
+  var offset = 2;          /* percent of loop */
+  var speed = 2.1;         /* percent per second */
+  var last = 0;
+  function tick(now) {
+    requestAnimationFrame(tick);
+    if (document.hidden || !visible) { last = 0; return; }
+    if (!last) last = now;
+    var dt = Math.min((now - last) / 1000, 0.05);
+    last = now;
+    offset = (offset + dt * speed) % 100;
+    tp.setAttribute('startOffset', offset.toFixed(3) + '%');
+  }
+  requestAnimationFrame(tick);
 }
 
 /* ────────────────────────────────────────────────────────────────
@@ -1827,6 +1859,7 @@ function boot() {
   initScrollChrome();
   initReveal();
   initLamp();
+  initOrbit();
   initGame();
   initGitHub().catch(err => {
     console.error('GitHub signal failed', err);
