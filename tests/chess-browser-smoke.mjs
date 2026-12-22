@@ -131,6 +131,10 @@ const key = async k => {
   if (base.text) await send('Input.dispatchKeyEvent', { type: 'char', key: k, text: base.text });
   await send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, ...base });
 };
+const click = async (x, y) => {
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
+};
 
 let passed = 0;
 const failures = [];
@@ -180,6 +184,66 @@ try {
   await sleep(200);
   check('End returns to the live position', (await evaluate('FogChess.ui().review')) === null);
 
+  // pointer move: click the from-square and the to-square
+  const pt = JSON.parse(await evaluate(`(function(){
+    const m = FogChess.ui().allLegal.find(x => x.c === 'w');
+    const a = FogChess.squareClientPoint(FogChess.engine.squareName(m.from));
+    const b = FogChess.squareClientPoint(FogChess.engine.squareName(m.to));
+    return JSON.stringify({ a, b, uci: FogChess.engine.moveToUci(m) });
+  })()`));
+  await click(pt.a.x, pt.a.y);
+  await sleep(60);
+  await click(pt.b.x, pt.b.y);
+  for (let i = 0; i < 50; i++) {
+    await sleep(150);
+    if (await evaluate('FogChess.ui().history.length >= 4')) break;
+  }
+  check('clicking a piece then a square plays the move', (await evaluate('FogChess.ui().history[2] && FogChess.ui().history[2].uci')) === pt.uci && (await evaluate('FogChess.ui().history.length')) >= 4,
+    await evaluate('FogChess.ui().history.map(h => h.san).join(" ")'));
+
+  // right-column tabs collapse/switch and the move list stays reachable
+  const tabs = JSON.parse(await evaluate(`(function(){
+    const hidden = id => document.getElementById(id).hidden;
+    const state = () => ({ a: hidden('pane-analysis'), m: hidden('pane-moves'), r: hidden('pane-archive') });
+    const out = { initial: state() };
+    document.getElementById('tab-moves').click(); out.moves = state();
+    document.getElementById('tab-archive').click(); out.archive = state();
+    document.getElementById('tab-analysis').click(); out.back = state();
+    out.count = document.getElementById('tab-moves-count').textContent;
+    out.moveButtons = document.querySelectorAll('#move-list .ch-move').length;
+    out.pgn = document.getElementById('pgn-box').value;
+    document.getElementById('tab-moves').click();
+    document.querySelector('#move-list .ch-move').click();
+    out.reviewAfterClick = FogChess.ui().review;
+    FogChess.showTab('analysis');
+    out.paneShown = !hidden('pane-analysis');
+    return JSON.stringify(out);
+  })()`));
+  check('only the Analysis tab is open by default', !tabs.initial.a && tabs.initial.m && tabs.initial.r);
+  check('Moves tab reveals the move list', !tabs.moves.m && tabs.moves.a);
+  check('Archive tab reveals PGN/FEN controls', !tabs.archive.r && tabs.archive.m && /1\. e4/.test(tabs.pgn));
+  check('Analysis tab can be restored', !tabs.back.a && tabs.back.r && tabs.paneShown);
+  check('move tab count matches history', tabs.count === '4' && tabs.moveButtons === 4, 'count ' + tabs.count + ' buttons ' + tabs.moveButtons);
+  check('clicking a move reviews that position', tabs.reviewAfterClick === 1, 'review ' + tabs.reviewAfterClick);
+
+  // layout budget: board + actions above the fold, tabs and record collapsed
+  const rec = JSON.parse(await evaluate(`(function(){
+    const d = document.getElementById('record-panel');
+    const before = d.open;
+    d.querySelector('summary').click();
+    const after = d.open;
+    d.open = false;
+    return JSON.stringify({ tag: d.tagName, before, after });
+  })()`));
+  check('record panel is a collapsed details element by default', rec.tag === 'DETAILS' && rec.before === false && rec.after === true);
+  const layout = JSON.parse(await evaluate(`JSON.stringify((function(){
+    const b = document.getElementById('board2d').getBoundingClientRect();
+    const a = document.querySelector('.ch-actions').getBoundingClientRect();
+    return { h: document.documentElement.scrollHeight, vh: innerHeight, boardBottom: Math.round(b.bottom), boardW: Math.round(b.width), actionsBottom: Math.round(a.bottom) };
+  })())`));
+  check('board and key actions sit above the fold at 1440x900', layout.boardBottom <= layout.vh && layout.actionsBottom <= layout.vh, JSON.stringify(layout));
+  check('desktop page height stays compact', layout.h <= 1100, layout.h + 'px');
+
   // trials
   await evaluate('FogChess.setMode("puzzle")');
   await sleep(700);
@@ -193,6 +257,16 @@ try {
   await sleep(500);
   check('the mating move solves the trial', (await evaluate('FogChess.ui().puzzle.solved')) === true && (await evaluate('FogChess.ui().outcome.type')) === 'checkmate');
   check('the solved trial is stored', (await evaluate('FogChess.ui().stats.puzzlesSolved["eighth-rank"]')) === true);
+
+  // mobile 390x844: no horizontal overflow, board above the fold
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await sleep(500);
+  const mob = JSON.parse(await evaluate(`JSON.stringify((function(){
+    const b = document.getElementById('board2d').getBoundingClientRect();
+    return { sw: document.documentElement.scrollWidth, iw: innerWidth, top: Math.round(b.top), bottom: Math.round(b.bottom), w: Math.round(b.width) };
+  })())`));
+  check('mobile 390px has no horizontal overflow', mob.sw <= mob.iw, JSON.stringify(mob));
+  check('mobile board is visible above the fold', mob.top >= 0 && mob.bottom <= 844 && mob.w >= 300, JSON.stringify(mob));
 
   check('no console errors from the chess page', problems.length === 0, problems.slice(0, 3).join(' | '));
 } catch (err) {

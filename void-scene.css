@@ -263,12 +263,12 @@ html[data-theme="dark"] .void-demo .demo-controls button {
 html[data-theme="dark"] .void-demo .demo-hint { color: var(--void-bone-dim, #a3b4cc); }
 
 /* ── Low power / reduced motion / print ────────────────────────── */
-html.low-power .void-fog { animation: none; opacity: .9; }
+html.low-power .void-fog { animation: none; opacity: .9; will-change: auto; }
 html.low-power .void-grain { display: none; }
 html.low-power .void-weave { opacity: .4; }
 
 @media (prefers-reduced-motion: reduce) {
-  .void-fog { animation: none !important; }
+  .void-fog { animation: none !important; will-change: auto; }
   .void-atmos, body > #roomCanvas { transition: none !important; }
 }
 

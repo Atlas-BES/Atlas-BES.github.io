@@ -72,7 +72,7 @@
     pointer: { x: -9999, y: -9999, active: false },
     pointerSmooth: { x: 0, y: 0 },
     scroll: { y: 0, ref: 0, dirty: false },
-    rectsDirty: true,
+    rectsDirty: true, rectSyncAt: 0, sortDirty: true,
     sparrowAt: 0,
     palette: { dark: false, ink: '#0a0a0a', bone: '#efefef', rim: 'rgba(255,255,255,.55)', rimAlpha: .28 },
     raf: 0,
@@ -377,9 +377,9 @@
     drawWing(g, phase, 0.88, 0.96, size, pal, { baseAngle: 0.55, amp: 1.25, squash: 0.30, rim: false });
   }
 
-  function drawFeather(g, f, t) {
+  function drawFeather(g, f, x, y, t) {
     g.save();
-    g.translate(f.x, f.y);
+    g.translate(x, y);
     g.rotate(f.rot + Math.sin(t * f.swaySpeed + f.phase) * 0.55);
     g.scale(f.size, f.size);
     g.globalAlpha = f.alpha;
@@ -549,6 +549,7 @@
     var fCount = low ? 2 : (legacy ? 3 : 6);
     for (i = 0; i < fCount; i++) state.feathers.push(makeFeather());
 
+    state.sortDirty = true;
     state.sparrowAt = performance.now() / 1000 + rand(3.5, 8.5);
   }
 
@@ -569,6 +570,7 @@
       var x = (dir > 0 ? -70 : state.w + 70) - dir * (j * 34 + rand(0, 20));
       state.birds.push(makeSparrow(depth, x, y0 + rand(-34, 34), dir, vy0 + rand(-22, 22)));
     }
+    state.sortDirty = true;
   }
 
   /* ── pointer scatter / burst ──────────────────────────────────── */
@@ -610,6 +612,7 @@
     for (var i = 0; i < n; i++) {
       state.birds.push(makeBurstBird(x, y, i % 4 === 3));
     }
+    state.sortDirty = true;
     for (var f = 0; f < (lowPower() ? 3 : 7); f++) {
       var fe = makeFeather(x + rand(-24, 24), y + rand(-20, 20));
       fe.vx = rand(-60, 60);
@@ -750,7 +753,10 @@
       }
     }
 
-    if (state.rectsDirty) {
+    /* perch rects only matter while the pointer steers owl heads, and
+       re-reading every rect on every scrolled frame forces a layout */
+    if (state.rectsDirty && state.pointer.active && now - state.rectSyncAt > 120) {
+      state.rectSyncAt = now;
       refreshPerchRects();
       state.rectsDirty = false;
     }
@@ -777,8 +783,9 @@
 
     /* painter's order: far first */
     var list = state.birds;
-    if (list.length > 1) {
+    if (state.sortDirty && list.length > 1) {
       list.sort(function (a, b) { return a.depth - b.depth; });
+      state.sortDirty = false;
     }
 
     for (var i = 0; i < list.length; i++) {
@@ -811,7 +818,7 @@
       var f = state.feathers[j];
       var fx = f.x + parX * f.depth;
       var fy = f.y + parY * f.depth + scrollPar * f.depth;
-      drawFeather(g, { x: fx, y: fy, rot: f.rot, size: f.size, alpha: f.alpha, phase: f.phase, swaySpeed: f.swaySpeed }, now / 1000);
+      drawFeather(g, f, fx, fy, now / 1000);
     }
   }
 
@@ -819,7 +826,7 @@
   function frame(now) {
     state.raf = 0;
     if (!state.running || document.hidden) return;
-    var fps = lowPower() ? 18 : 30;
+    var fps = lowPower() ? 18 : (state.w < 760 ? 24 : 30);
     var interval = 1000 / fps;
     if (now - state.lastFrame < interval - 1) {
       state.raf = requestAnimationFrame(frame);
@@ -863,15 +870,14 @@
     var w = Math.max(1, window.innerWidth || doc.documentElement.clientWidth || 1);
     var h = Math.max(1, window.innerHeight || doc.documentElement.clientHeight || 1);
     var low = lowPower();
-    var dpr = Math.min(window.devicePixelRatio || 1, low ? 0.75 : 1.35);
+    var dpr = Math.min(window.devicePixelRatio || 1, low ? 0.75 : 1.25);
     state.w = w;
     state.h = h;
     state.dpr = dpr;
     if (state.canvas) {
+      /* CSS owns the element size (#birdCanvas is fixed inset:0, 100%) */
       state.canvas.width = Math.round(w * dpr);
       state.canvas.height = Math.round(h * dpr);
-      state.canvas.style.width = w + 'px';
-      state.canvas.style.height = h + 'px';
     }
     state.rectsDirty = true;
     state.scroll.dirty = true;
@@ -1074,6 +1080,7 @@
         type: el.getAttribute('data-perch') || '',
         head: el.querySelector('.bird-head'),
         rect: { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 },
+        lastHead: '',
         timer: 0
       };
       perches.push(perch);
@@ -1094,6 +1101,7 @@
       var p = perches[i];
       if ((p.type === 'hero-owl' || p.type === 'section-owl') && p.head && !p.el.classList.contains('is-reacting')) {
         p.head.style.transform = '';
+        p.lastHead = '';
       }
     }
     state.headsMoved = false;
@@ -1113,8 +1121,12 @@
       var dx = clamp((px - cx) / Math.max(150, r.width * 3.1), -1, 1);
       var dy = clamp((py - cy) / Math.max(150, r.height * 2.2), -1, 1);
       if (p.head) {
-        p.head.style.transform = 'translate(' + (dx * 4.2).toFixed(2) + 'px,' + (dy * 3.4).toFixed(2) + 'px) rotate(' + (dx * 7.5).toFixed(1) + 'deg)';
-        state.headsMoved = true;
+        var next = 'translate(' + (dx * 4.2).toFixed(2) + 'px,' + (dy * 3.4).toFixed(2) + 'px) rotate(' + (dx * 7.5).toFixed(1) + 'deg)';
+        if (p.lastHead !== next) {
+          p.lastHead = next;
+          p.head.style.transform = next;
+          state.headsMoved = true;
+        }
       }
     }
   }
@@ -1277,8 +1289,10 @@
       '</svg>' +
       '<span class="bird-snd-label">BIRD SOUND · OFF</span>';
     btn.addEventListener('click', function () { setSound(!soundOn); });
-    var chTop = doc.querySelector('.ch-top');
-    if (chTop) chTop.appendChild(btn); else doc.body.appendChild(btn);
+    /* always a direct child of body: the chess top bar is sticky with a
+       backdrop-filter, which would become the containing block for this
+       fixed control and drag it over the brand */
+    doc.body.appendChild(btn);
     if (saved === '1') {
       /* persisted opt-in only: never enable audio without a prior gesture */
       soundOn = true;
@@ -1337,7 +1351,7 @@
           if (b.y > state.h + 100) b.y = rand(state.h * 0.08, state.h * 0.7);
         }
       }, 120);
-    });
+    }, { passive: true });
 
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) stopLoop();
@@ -1346,21 +1360,11 @@
 
     onMedia(reducedQuery, applyMotionMode);
 
+    /* both index and chess dispatch 'atlas-theme', so no duplicate
+       data-theme / class attribute observers are needed here */
     window.addEventListener('atlas-theme', function () {
       state.palette = readPalette();
     });
-
-    try {
-      new MutationObserver(function () {
-        state.palette = readPalette();
-      }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
-    } catch (e) {}
-
-    try {
-      new MutationObserver(function () {
-        state.rectsDirty = true;
-      }).observe(root, { attributes: true, attributeFilter: ['class'] });
-    } catch (e) {}
 
     /* keyboard easter egg: type 'crow' or press Ctrl+Shift+B */
     window.addEventListener('keydown', function (e) {
@@ -1386,22 +1390,21 @@
     /* watch for newly injected cards / sections */
     if (window.MutationObserver) {
       var pending = 0;
+      var HOST_SEL = 'section, .section, .proj, .proj-card, .card, .video-card, .ch-head, .ch-panel, .ch-board-area, .ch-top, .seq-item, .tarot-card';
       var mo = new MutationObserver(function (mutations) {
         var relevant = false;
-        for (var i = 0; i < mutations.length; i++) {
+        for (var i = 0; i < mutations.length && !relevant; i++) {
           var m = mutations[i];
           if (m.addedNodes && m.addedNodes.length) {
             for (var j = 0; j < m.addedNodes.length; j++) {
               var n = m.addedNodes[j];
-              if (n.nodeType === 1 && !n.classList.contains('bird-perch') && !n.classList.contains('bird-orn') &&
-                  !n.classList.contains('dopa-reward') && !n.classList.contains('dopa-ripple') &&
-                  !n.classList.contains('dopa-spark') && !n.classList.contains('dopa-glare')) {
+              if (n.nodeType !== 1) continue;
+              if (n.matches && (n.matches(HOST_SEL) || (n.querySelector && n.querySelector(HOST_SEL)))) {
                 relevant = true;
                 break;
               }
             }
           }
-          if (relevant) break;
         }
         if (!relevant) return;
         if (pending) clearTimeout(pending);

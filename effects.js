@@ -64,16 +64,16 @@
   ];
 
   var TAROT_DECK = [
-    { key: 'the-fool', num: '0', name: 'The Fool', sigil: '✦', aph: 'Begin before the path agrees to exist.' },
+    { key: 'the-fool', num: '0', name: 'The Fool', sigil: '✦', aph: 'Begin before the path agrees to exist; it will catch up.' },
     { key: 'the-magician', num: 'I', name: 'The Magician', sigil: '✧', aph: 'Attention is the first act of creation.' },
-    { key: 'the-hanged-man', num: 'XII', name: 'The Hanged Man', sigil: '⊥', aph: 'What waits in stillness is not lost.' },
+    { key: 'the-hanged-man', num: 'XII', name: 'The Hanged Man', sigil: '⊥', aph: 'Sit still long enough and the knot unties itself.' },
     { key: 'death', num: 'XIII', name: 'Death', sigil: '◈', aph: 'Every ending is a door with no latch.' },
     { key: 'the-star', num: 'XVII', name: 'The Star', sigil: '★', aph: 'Hope is a small light that refuses instruction.' },
-    { key: 'the-moon', num: 'XVIII', name: 'The Moon', sigil: '☾', aph: 'Not every shadow is a warning; some are a way.' },
-    { key: 'wheel-of-fortune', num: 'X', name: 'Wheel of Fortune', sigil: '◎', aph: 'The wheel remembers no one — turn anyway.' },
+    { key: 'the-moon', num: 'XVIII', name: 'The Moon', sigil: '☾', aph: 'Some shadows point the way. The others only watch.' },
+    { key: 'wheel-of-fortune', num: 'X', name: 'Wheel of Fortune', sigil: '◎', aph: 'The wheel remembers nobody. Turn anyway.' },
     { key: 'the-hermit', num: 'IX', name: 'The Hermit', sigil: '⌂', aph: 'Carry your own lantern; the fog asks no questions.' },
     { key: 'the-tower', num: 'XVI', name: 'The Tower', sigil: '▲', aph: 'When the roof falls, look up: the sky was always there.' },
-    { key: 'judgement', num: 'XX', name: 'Judgement', sigil: '✺', aph: 'Rise, not because you were called, but because you heard.' }
+    { key: 'judgement', num: 'XX', name: 'Judgement', sigil: '✺', aph: 'Rise. You heard it before anyone called.' }
   ];
 
   var REWARDS = ['✦', 'Insight', '✧', 'Fog wisp', '✦', 'Sequence +1'];
@@ -95,6 +95,9 @@
     '#m-repos-2', '#m-stars-2', '#m-followers-2',
     '[data-count]'
   ].join(',');
+  /* only these additions can introduce cards, reveals, counters or magnets */
+  var RELEVANT_ADDED = 'section, .reveal, .proj, .proj-card, .card, .video-card, .tarot-card, '
+    + '.seq-item, .stat, .marquee, [data-count], button, a, .ch-panel, .ch-board-area, .ch-tabpane, .ch-status';
 
   /* ── state ────────────────────────────────────────────────────── */
   var state = {
@@ -106,20 +109,20 @@
     cur: { x: 0, y: 0, tx: 0, ty: 0, visible: false, lastMove: 0, ltx: 0, lty: 0 },
     trail: [],
     particles: [], ripples: [],
-    raf: 0, running: false, lastFrame: 0, dirty: true,
-    scrollDirty: true, ratio: 0, lastRatioSent: -1, activeStage: -1, pageIdle: false,
+    raf: 0, running: false, lastFrame: 0, dirty: true, fxDrawn: false,
+    scrollDirty: true, ratio: 0, lastRatioSent: -1, activeStage: -1, pageIdle: false, magnetsDirty: true,
     lastMilestone: -1, milestonesFired: [false, false, false, false], lastToastAt: 0, toastTimer: 0,
     tarotPick: 0, tarotOrder: [],
     rewardIdx: 0, lastRewardAt: 0,
     transitionBusy: false,
     progressEl: null, railEl: null, railStages: [], railFill: null,
-    tarotEl: null, curtainEl: null, fogEl: null,
+    tarotEl: null, tarotNodes: null, curtainEl: null, fogEl: null,
     heroEl: null, heroName: null, heroScanEl: null, heroScanTimer: 0,
     heroRect: null, heroRectDirty: true, heroVisible: true,
     spot: { x: 0, y: 0, tx: 0, ty: 0, active: false, was: false },
-    tiltEl: null, tiltGlare: null,
+    tiltEl: null, tiltGlare: null, tiltRect: null,
     magnetItems: [], magnetStates: typeof WeakMap === 'function' ? new WeakMap() : null,
-    counterMap: null, counterAnims: [],
+    counterMap: null, counterAnims: [], counterObserver: null,
     lastFogAt: 0
   };
 
@@ -213,7 +216,7 @@
       fxActive = updateFx(now, dt);
       if (state.fine) magActive = updateMagnets(dt);
       spotActive = updateSpot(dt);
-      if (state.ctx) drawFx(now);
+      if (state.ctx && (state.fxDrawn || state.particles.length || state.ripples.length || state.trail.length)) drawFx(now);
     }
     return need || countersActive || fxActive || magActive || spotActive;
   }
@@ -274,7 +277,7 @@
         '<div class="dopa-tarot-face dopa-tarot-front">' +
           '<span class="dopa-tarot-num">0</span>' +
           '<span class="dopa-tarot-name">The Fool</span>' +
-          '<span class="dopa-tarot-aph">Begin before the path agrees to exist.</span>' +
+          '<span class="dopa-tarot-aph">Begin before the path agrees to exist; it will catch up.</span>' +
         '</div>' +
         '<div class="dopa-tarot-face dopa-tarot-back" aria-hidden="true">' +
           '<span class="dopa-tarot-sigil">✦</span>' +
@@ -283,6 +286,12 @@
       '</div>';
     doc.body.appendChild(t);
     state.tarotEl = t;
+    state.tarotNodes = {
+      num: t.querySelector('.dopa-tarot-num'),
+      name: t.querySelector('.dopa-tarot-name'),
+      aph: t.querySelector('.dopa-tarot-aph'),
+      sigil: t.querySelector('.dopa-tarot-sigil')
+    };
   }
 
   function createCurtain() {
@@ -415,6 +424,20 @@
 
   function initCounters() {
     if (!state.counterMap) state.counterMap = new WeakMap();
+    if (!state.counterObserver && window.MutationObserver) {
+      try {
+        /* one observer for every counter instead of one per counter */
+        state.counterObserver = new MutationObserver(function (mutations) {
+          for (var i = 0; i < mutations.length; i++) {
+            var t = mutations[i].target;
+            if (t && t.nodeType === 3) t = t.parentElement;
+            if (!t) continue;
+            var st = state.counterMap.get(t);
+            if (st) onCounterText(t, st);
+          }
+        });
+      } catch (e) { state.counterObserver = null; }
+    }
     var els = doc.querySelectorAll(COUNTER_SEL);
     for (var i = 0; i < els.length; i++) {
       var node = els[i];
@@ -422,12 +445,9 @@
       node.dataset.dopaCountBound = '1';
       var st = { lastNum: null, selfText: '', selfAt: 0, anim: null };
       state.counterMap.set(node, st);
-      (function (target, stateObj) {
-        try {
-          var mo = new MutationObserver(function () { onCounterText(target, stateObj); });
-          mo.observe(target, { characterData: true, childList: true, subtree: true });
-        } catch (e) {}
-      })(node, st);
+      if (state.counterObserver) {
+        try { state.counterObserver.observe(node, { characterData: true, childList: true, subtree: true }); } catch (e) {}
+      }
     }
   }
 
@@ -542,9 +562,16 @@
       }
     }
 
+    /* scrolling invalidates the cached hero + magnet rects; they are re-read
+       on the next pointer move instead of on every scroll frame, so a scroll
+       never forces layout here */
     state.heroRectDirty = true;
-    refreshHeroRect();
-    refreshMagnetRects();
+    state.magnetsDirty = true;
+    if (state.spot.active) {
+      state.spot.active = false;
+      state.spot.was = false;
+      if (state.heroEl) state.heroEl.classList.remove('dopa-spot-on');
+    }
     if (state.tiltEl) resetTilt();
   }
 
@@ -557,7 +584,7 @@
 
   function updateSpot(dt) {
     var s = state.spot;
-    if (!state.fine || !state.heroEl || !state.heroRect) return false;
+    if (state.heroRectDirty || !state.fine || !state.heroEl || !state.heroRect) return false;
     var p = state.pointer;
     var r = state.heroRect;
     var inside = !!(p.active && r.width > 1 && p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom);
@@ -584,6 +611,7 @@
 
   function initHeroScan() {
     if (!state.heroName || state.heroScanTimer) return;
+    if (state.reduced || state.lowPower) return;
     if ('IntersectionObserver' in window && state.heroEl) {
       try {
         new IntersectionObserver(function (entries) {
@@ -592,7 +620,11 @@
       } catch (e) {}
     }
     function pulse() {
-      if (state.reduced || state.lowPower || document.hidden || !state.heroVisible) return;
+      if (state.reduced || state.lowPower) {
+        if (state.heroScanTimer) { clearInterval(state.heroScanTimer); state.heroScanTimer = 0; }
+        return;
+      }
+      if (document.hidden || !state.heroVisible) return;
       var hn = state.heroName;
       if (!hn || !hn.offsetParent) return;
       hn.classList.remove('dopa-scanning');
@@ -625,6 +657,7 @@
     card.style.transform = '';
     state.tiltEl = null;
     state.tiltGlare = null;
+    state.tiltRect = null;
   }
 
   function updateTilt(e) {
@@ -639,10 +672,12 @@
       if (!card) return;
       state.tiltEl = card;
       state.tiltGlare = ensureGlare(card);
+      state.tiltRect = null;
       card.classList.add('dopa-tilting');
     }
     if (!card) return;
-    var r = card.getBoundingClientRect();
+    /* read the rect once per hover instead of on every pointermove */
+    var r = state.tiltRect || (state.tiltRect = card.getBoundingClientRect());
     if (r.width < 2 || r.height < 2) return;
     var px = clamp((e.clientX - r.left) / r.width, 0, 1);
     var py = clamp((e.clientY - r.top) / r.height, 0, 1);
@@ -662,10 +697,11 @@
       var n = nodes[i];
       if (!n || n.disabled) continue;
       if (n.closest && n.closest('.dopa-tarot, .bird-perch, #birdSoundToggle')) continue;
-      items.push({ el: n, rect: { left: 0, top: 0, width: 0, height: 0 } });
+      items.push({ el: n, st: magnetState(n), rect: { left: 0, top: 0, width: 0, height: 0 } });
     }
     state.magnetItems = items;
     refreshMagnetRects();
+    state.magnetsDirty = false;
   }
 
   function refreshMagnetRects() {
@@ -696,14 +732,14 @@
   }
 
   function updateMagnets(dt) {
-    if (!state.rich || !state.fine || state.reduced) return false;
+    if (!state.rich || !state.fine || state.reduced || state.magnetsDirty) return false;
     var p = state.pointer;
     var items = state.magnetItems;
     var any = false;
     for (var i = 0; i < items.length; i++) {
       var item = items[i];
       var el = item.el;
-      var st = magnetState(el);
+      var st = item.st || (item.st = magnetState(el));
       if (!st) continue;
       var r = item.rect;
       var tx = 0, ty = 0;
@@ -955,6 +991,7 @@
 
       g.restore();
     }
+    state.fxDrawn = !!(state.particles.length || state.ripples.length || state.trail.length);
   }
 
   /* ── reward words ────────────────────────────────────────────── */
@@ -1043,10 +1080,13 @@
     else if (cardOrKey) card = findTarot(cardOrKey);
     if (!card) card = nextTarot();
 
-    el.querySelector('.dopa-tarot-num').textContent = card.num;
-    el.querySelector('.dopa-tarot-name').textContent = card.name;
-    el.querySelector('.dopa-tarot-aph').textContent = card.aph;
-    el.querySelector('.dopa-tarot-sigil').textContent = card.sigil;
+    var tn = state.tarotNodes;
+    if (tn) {
+      if (tn.num) tn.num.textContent = card.num;
+      if (tn.name) tn.name.textContent = card.name;
+      if (tn.aph) tn.aph.textContent = card.aph;
+      if (tn.sigil) tn.sigil.textContent = card.sigil;
+    }
 
     el.classList.remove('is-show');
     void el.offsetWidth;
@@ -1276,9 +1316,16 @@
 
   function bindEvents() {
     window.addEventListener('pointermove', function (e) {
+      var wasActive = state.pointer.active;
       state.pointer.x = e.clientX;
       state.pointer.y = e.clientY;
       state.pointer.active = true;
+      /* fresh rects on first move / pointer re-entry / after a scroll */
+      if (state.heroRectDirty) refreshHeroRect();
+      if (state.magnetsDirty || !wasActive) {
+        refreshMagnetRects();
+        state.magnetsDirty = false;
+      }
       if (state.rich) {
         if (state.fine) setCursorPointer(e);
         updateTilt(e);
@@ -1363,7 +1410,7 @@
         state.ratio = -1;
         wake();
       }, 120);
-    });
+    }, { passive: true });
 
     doc.addEventListener('visibilitychange', function () {
       if (document.hidden) {
@@ -1375,7 +1422,7 @@
       }
     });
 
-    onMedia(reducedQuery, function () { readFlags(); applyModeClasses(); if (state.rich) wake(); });
+    onMedia(reducedQuery, function () { readFlags(); applyModeClasses(); initHeroScan(); if (state.rich) wake(); });
     onMedia(fineQuery, function () { readFlags(); applyModeClasses(); wake(); });
 
     window.addEventListener('atlas-theme', function () {
@@ -1384,16 +1431,19 @@
     });
 
     try {
+      /* theme flips arrive through the 'atlas-theme' event; only a runtime
+         low-power class change needs this observer (dopa-cursor class churn
+         used to force a style read + frame here on every pointer enter) */
       new MutationObserver(function () {
         var low = root.classList.contains('low-power') ||
           !!(navigator.connection && navigator.connection.saveData);
         if (low !== state.lowPower) {
           readFlags();
           applyModeClasses();
+          initHeroScan();
+          wake();
         }
-        readColors();
-        wake();
-      }).observe(root, { attributes: true, attributeFilter: ['data-theme', 'class'] });
+      }).observe(root, { attributes: true, attributeFilter: ['class'] });
     } catch (e) {}
 
     window.addEventListener('pageshow', function (e) {
@@ -1414,12 +1464,10 @@
           for (var j = 0; j < added.length; j++) {
             var n = added[j];
             if (n.nodeType !== 1) continue;
-            if (n.classList && (n.classList.contains('dopa-reward') || n.classList.contains('dopa-tarot') ||
-                n.classList.contains('dopa-marquee') || n.classList.contains('dopa-ripple') ||
-                n.classList.contains('dopa-spark') || n.classList.contains('dopa-glare') ||
-                n.id === 'dopaFxCanvas')) continue;
-            relevant = true;
-            break;
+            if (n.matches && (n.matches(RELEVANT_ADDED) || (n.querySelector && n.querySelector(RELEVANT_ADDED)))) {
+              relevant = true;
+              break;
+            }
           }
         }
         if (!relevant) return;

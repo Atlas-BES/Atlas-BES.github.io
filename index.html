@@ -7,22 +7,92 @@
   <meta name="description" content="Atlas — builder, DIY tinkerer, chess player and designer. A monochrome void: an endless line of walkers, a staircase, a gate, and a fog board one page over.">
   <meta name="theme-color" content="#d6d5d2">
   <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://atlas-bes.github.io/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Atlas — Above the Gray Fog">
+  <meta property="og:url" content="https://atlas-bes.github.io/">
+  <meta property="og:title" content="Atlas — Above the Gray Fog · Builder, DIY, Chess, Design">
+  <meta property="og:description" content="Atlas — builder, DIY tinkerer, chess player and designer. A monochrome void: an endless line of walkers, a staircase, a gate, and a fog board one page over.">
+  <meta property="og:image" content="https://atlas-bes.github.io/assets/meta/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="ATLAS — Above the Gray Fog · Builder · DIY · Chess · Design, bone lettering on dark-blue cloth.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Atlas — Above the Gray Fog · Builder, DIY, Chess, Design">
+  <meta name="twitter:description" content="Atlas — builder, DIY tinkerer, chess player and designer. A monochrome void: an endless line of walkers, a staircase, a gate, and a fog board one page over.">
+  <meta name="twitter:image" content="https://atlas-bes.github.io/assets/meta/og.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230a1220'/%3E%3Cpath d='M8 2.4a5.6 5.6 0 1 0 0 11.2A4.4 4.4 0 1 1 8 2.4z' fill='%23ece6d8'/%3E%3Ccircle cx='8' cy='8' r='1.7' fill='%23c8102e'/%3E%3C/svg%3E">
-  <link rel="preload" href="assets/fonts/silkscreen-400.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="assets/fonts/vt323.woff2" as="font" type="font/woff2" crossorigin>
   <script>
-    /* flag weak devices / data-saver before decorative modules boot */
+    /* before first paint: flag weak devices / data-saver, restore the saved
+       theme (no paper/cloth flash and no light→dark panel transitions at
+       boot), and preload the critical fonts over http(s) only — a crossorigin
+       font preload is blocked under file:// and would only spam the console */
     (function () { try {
-      if ((navigator.connection && navigator.connection.saveData) || (navigator.hardwareConcurrency || 8) <= 2) {
-        document.documentElement.classList.add('low-power');
+      var root = document.documentElement;
+      if (location.protocol === 'http:' || location.protocol === 'https:') {
+        var fonts = [
+          ['silkscreen-400.woff2', 'font/woff2'],
+          ['vt323.woff2', 'font/woff2'],
+          ['tentacle-void.woff', 'font/woff']
+        ];
+        for (var i = 0; i < fonts.length; i++) {
+          var l = document.createElement('link');
+          l.rel = 'preload';
+          l.as = 'font';
+          l.type = fonts[i][1];
+          l.href = 'assets/fonts/' + fonts[i][0];
+          l.crossOrigin = '';
+          document.head.appendChild(l);
+        }
       }
+      var conn = navigator.connection;
+      if ((conn && conn.saveData) || (navigator.hardwareConcurrency || 8) <= 2 || (navigator.deviceMemory || 8) <= 2) {
+        root.classList.add('low-power');
+      }
+      var saved = null;
+      try { saved = localStorage.getItem('atlas-theme-v1'); } catch (e) {}
+      if (saved !== 'dark' && saved !== 'light') {
+        saved = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      root.dataset.theme = saved;
+      root.style.colorScheme = saved;
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', saved === 'dark' ? '#0a1220' : '#d6d5d2');
     } catch (e) {} })();
   </script>
-  <link rel="stylesheet" href="assets/fonts/tentacle.css?v=3">
-  <link rel="stylesheet" href="styles.css?v=3">
-  <link rel="stylesheet" href="void-scene.css?v=3">
-  <link rel="stylesheet" href="birds.css?v=3">
-  <link rel="stylesheet" href="effects.css?v=3">
+  <link rel="stylesheet" href="assets/fonts/tentacle.css?v=4">
+  <link rel="stylesheet" href="styles.css?v=4">
+  <link rel="stylesheet" href="void-scene.css?v=4">
+  <link rel="stylesheet" href="birds.css?v=4">
+  <link rel="stylesheet" href="effects.css?v=4">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Person",
+        "@id": "https://atlas-bes.github.io/#person",
+        "name": "Atlas",
+        "url": "https://atlas-bes.github.io/",
+        "description": "Builder, DIY tinkerer, chess player and designer.",
+        "sameAs": [
+          "https://github.com/Atlas-BES",
+          "https://www.youtube.com/@AtlasBES"
+        ]
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://atlas-bes.github.io/#website",
+        "url": "https://atlas-bes.github.io/",
+        "name": "Atlas — Above the Gray Fog",
+        "description": "Atlas — builder, DIY tinkerer, chess player and designer. A monochrome void: an endless line of walkers, a staircase, a gate, and a fog board one page over.",
+        "inLanguage": "en",
+        "author": { "@id": "https://atlas-bes.github.io/#person" }
+      }
+    ]
+  }
+  </script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
@@ -52,7 +122,7 @@
   <!-- ── Navigation ────────────────────────────────────────────── -->
   <div class="nav-shell">
     <nav class="site-nav" id="siteNav" aria-label="Primary">
-      <a class="brand" href="#hero" aria-label="Atlas — back to the cover">
+      <a class="brand" href="#hero" aria-label="Atlas, back to the cover">
         <span class="brand-mark" aria-hidden="true">◆</span>
         <span class="brand-text">ATLAS</span>
       </a>
@@ -68,7 +138,7 @@
         <a class="nav-link" href="#line" data-spy="line">The Line</a>
         <a class="nav-link" href="#projects" data-spy="projects">Projects</a>
         <a class="nav-link" href="#videos" data-spy="videos">Videos</a>
-        <a class="nav-chess" href="chess.html" aria-label="Chess — enter the Fog Board">
+        <a class="nav-chess" href="chess.html" aria-label="Chess, enter the Fog Board">
           <span class="nav-chess-ico" aria-hidden="true">♞</span>
           <span>Chess</span>
         </a>
@@ -123,7 +193,7 @@
         </h1>
       </div>
 
-      <p class="hero-prologue reveal">Above the gray fog there is no weather, no hour, no witness — only the quiet where a thought can be weighed before it is spent. Below it, a line of walkers never stops. This is where the work is kept.</p>
+      <p class="hero-prologue reveal">Above the gray fog there is no weather and no clock. A thought can be weighed there before it is spent, with nobody watching. Below, a line of walkers never stops. This is where the work is kept.</p>
       <p class="hero-bio reveal">Atlas — builder, DIY tinkerer, chess player, designer. Monochrome things that run without a build step and still feel alive.</p>
 
       <div class="hero-cta reveal">
@@ -142,8 +212,8 @@
   <!-- ── Prophecy ticker ───────────────────────────────────────── -->
   <div class="ticker" role="marquee" aria-label="Whispers from the fog">
     <div class="ticker-track">
-      <span class="ticker-group">ABOVE THE GRAY FOG <i class="tick-dot" aria-hidden="true">◆</i> THE LINE GOES ON <i class="tick-dot" aria-hidden="true">◆</i> EVERY WALKER COUNTS THE STEPS <i class="tick-dot" aria-hidden="true">◆</i> THE MOON IS CRIMSON TONIGHT <i class="tick-dot" aria-hidden="true">◆</i> A CLOWN LAUGHS IN SEQUENCE <i class="tick-dot" aria-hidden="true">◆</i> THE GATE DOES NOT OPEN, IT AGREES <i class="tick-dot" aria-hidden="true">◆</i> PRAISE THE FOOL <i class="tick-dot" aria-hidden="true">◆</i></span>
-      <span class="ticker-group" aria-hidden="true">ABOVE THE GRAY FOG <i class="tick-dot" aria-hidden="true">◆</i> THE LINE GOES ON <i class="tick-dot" aria-hidden="true">◆</i> EVERY WALKER COUNTS THE STEPS <i class="tick-dot" aria-hidden="true">◆</i> THE MOON IS CRIMSON TONIGHT <i class="tick-dot" aria-hidden="true">◆</i> A CLOWN LAUGHS IN SEQUENCE <i class="tick-dot" aria-hidden="true">◆</i> THE GATE DOES NOT OPEN, IT AGREES <i class="tick-dot" aria-hidden="true">◆</i> PRAISE THE FOOL <i class="tick-dot" aria-hidden="true">◆</i></span>
+      <span class="ticker-group">ABOVE THE GRAY FOG <i class="tick-dot" aria-hidden="true">◆</i> THE LINE GOES ON <i class="tick-dot" aria-hidden="true">◆</i> EVERY WALKER COUNTS THE STEPS <i class="tick-dot" aria-hidden="true">◆</i> THE MOON IS CRIMSON TONIGHT <i class="tick-dot" aria-hidden="true">◆</i> A CLOWN LAUGHS IN SEQUENCE <i class="tick-dot" aria-hidden="true">◆</i> THE GATE AGREES TOO EASILY <i class="tick-dot" aria-hidden="true">◆</i> PRAISE THE FOOL <i class="tick-dot" aria-hidden="true">◆</i></span>
+      <span class="ticker-group" aria-hidden="true">ABOVE THE GRAY FOG <i class="tick-dot" aria-hidden="true">◆</i> THE LINE GOES ON <i class="tick-dot" aria-hidden="true">◆</i> EVERY WALKER COUNTS THE STEPS <i class="tick-dot" aria-hidden="true">◆</i> THE MOON IS CRIMSON TONIGHT <i class="tick-dot" aria-hidden="true">◆</i> A CLOWN LAUGHS IN SEQUENCE <i class="tick-dot" aria-hidden="true">◆</i> THE GATE AGREES TOO EASILY <i class="tick-dot" aria-hidden="true">◆</i> PRAISE THE FOOL <i class="tick-dot" aria-hidden="true">◆</i></span>
     </div>
   </div>
 
@@ -159,19 +229,19 @@
             <span class="eyebrow">THE LINE · CHILDHOOD TO DEATH</span>
           </p>
           <h2 class="title" id="line-title">THE LINE BETWEEN<br>CHILDHOOD AND DEATH</h2>
-          <p class="lead">The background is not decoration. It is a map. One line runs from the playground where you learned to fall to the gate where every staircase ends — and everything between belongs to whoever keeps walking.</p>
+          <p class="lead">The fog behind the type is a map. One line runs through it, from the playground where you learned to fall to the gate at the top of the staircase. Everything between belongs to whoever keeps walking.</p>
         </header>
 
         <div class="lore-grid">
           <article class="lore-panel panel spot reveal" data-tilt>
             <h3 class="panel-label">THE MAP BEHIND THE TYPE</h3>
             <p>Start at the swing set. The ground there is soft, the rules are invented hourly, and nobody has told you yet what a sequence is. Childhood is the first station on the line, and the only one you remember without trying.</p>
-            <p>Follow the line outward. A procession of figures walks it in one direction — shoulders level, pace unchanged. They are not running from the gate. They are keeping an appointment, and some of them are counting under their breath.</p>
-            <p>Then the staircase lifts out of the fog, one pale step at a time. Each rung costs something: a name, a face, an hour you cannot get back. That is why the climbers look lighter the higher they go, and less like whoever started.</p>
-            <p>At the top sits the gate. It is not a wall and it does not judge. It only confirms what the staircase already knew. Death, in this diagram, is a door that agrees with you.</p>
+            <p>Follow the line outward. A procession of figures walks it in one direction, shoulders level, pace unchanged. None of them run. They are keeping an appointment, and some count under their breath.</p>
+            <p>Then the staircase lifts out of the fog, one pale step at a time. Each rung costs something: a name, a face, or later an hour you cannot get back. That is why the climbers look lighter the higher they go. Less like whoever started.</p>
+            <p>At the top sits the gate. It has nothing to argue with; it confirms what the staircase already knew. Death, in this diagram, is a door that agrees with you.</p>
           </article>
 
-          <div class="scene-keys reveal" aria-label="Keys to the 3D scene">
+          <div class="scene-keys reveal" role="group" aria-label="Keys to the 3D scene">
             <article class="scene-key panel spot" data-scene="playground" data-tilt>
               <span class="scene-key-ico" aria-hidden="true">
                 <svg viewBox="0 0 48 48" focusable="false"><path d="M8 40V14M40 40V14M8 16h32M14 40V30m20 10V30M14 40h6m8 0h6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
@@ -179,7 +249,7 @@
               <div>
                 <h3>Playground</h3>
                 <b>Childhood</b>
-                <p>Where the line begins: scraped knees, invented rules, no memory of before.</p>
+                <p>Where the line begins: scraped knees and invented rules.</p>
               </div>
             </article>
             <article class="scene-key panel spot" data-scene="procession" data-tilt>
@@ -209,7 +279,7 @@
               <div>
                 <h3>The Gate</h3>
                 <b>Death</b>
-                <p>The last stair ends here. It agrees with you; it does not argue.</p>
+                <p>The last stair ends here. Nothing beyond it argues.</p>
               </div>
             </article>
           </div>
@@ -220,7 +290,7 @@
           <header class="sub-head reveal">
             <p class="eyebrow">INTERACTIVE · ELEVEN RUNGS</p>
             <h3 class="sub-title">THE SEQUENCE LADDER</h3>
-            <p class="sub-lead">Every rung between the mud and the fog. Hover or tap a rung — the ladder does the rest.</p>
+            <p class="sub-lead">Every rung between the mud and the fog. Hover or tap one and the ladder handles the rest.</p>
           </header>
 
           <ol class="sequence-ladder reveal" aria-label="Sequence ladder, Mortal to The Fool">
@@ -263,7 +333,7 @@
               <button class="seq-item" type="button" data-sequence="faceless" data-seq="5" aria-expanded="false">
                 <span class="seq-num" aria-hidden="true">VI</span>
                 <span class="seq-name">Faceless</span>
-                <span class="seq-motto">Borrow a face with good manners. Return it before anyone asks it questions.</span>
+                <span class="seq-motto">Borrow a face with good manners, and give it back before anyone reads the name.</span>
               </button>
             </li>
             <li class="seq-row" style="--rung:6">
@@ -277,14 +347,14 @@
               <button class="seq-item" type="button" data-sequence="bizarro-sorcerer" data-seq="7" aria-expanded="false">
                 <span class="seq-num" aria-hidden="true">VIII</span>
                 <span class="seq-name">Bizarro Sorcerer</span>
-                <span class="seq-motto">Pieces of you that even you do not photograph.</span>
+                <span class="seq-motto">The parts of you that even you have never photographed.</span>
               </button>
             </li>
             <li class="seq-row" style="--rung:8">
               <button class="seq-item" type="button" data-sequence="scholar-of-yore" data-seq="8" aria-expanded="false">
                 <span class="seq-num" aria-hidden="true">IX</span>
                 <span class="seq-name">Scholar of Yore</span>
-                <span class="seq-motto">The past is not gone. It is filed — and the index breathes.</span>
+                <span class="seq-motto">Nothing is gone. It is filed, and the index breathes.</span>
               </button>
             </li>
             <li class="seq-row" style="--rung:9">
@@ -309,12 +379,12 @@
           <header class="sub-head reveal">
             <p class="eyebrow">EIGHT CARDS · NO CHAIRS</p>
             <h3 class="sub-title">THE TAROT CLUB</h3>
-            <p class="sub-lead">Flip a card. The table is in the fog and the cards accept no refunds.</p>
+            <p class="sub-lead">Flip a card. What it says is what you get.</p>
           </header>
 
           <ul class="tarot-row reveal" aria-label="Tarot Club cards">
             <li class="tarot-slot">
-              <button class="tarot-card" type="button" data-tarot="The Fool" data-tarot-id="fool" aria-pressed="false" aria-label="The Fool — flip to read the aphorism">
+              <button class="tarot-card" type="button" data-tarot="The Fool" data-tarot-id="fool" aria-pressed="false" aria-label="The Fool: flip to read the aphorism">
                 <span class="tarot-inner">
                   <span class="tarot-face tarot-front">
                     <span class="tarot-num">0</span>
@@ -322,14 +392,14 @@
                     <span class="tarot-name">The Fool</span>
                   </span>
                   <span class="tarot-face tarot-back" aria-hidden="true">
-                    <span class="tarot-aph">Begin before the path agrees to exist.</span>
+                    <span class="tarot-aph">Begin before the path agrees to exist; it will catch up.</span>
                     <span class="tarot-sign">THE TAROT CLUB · 0</span>
                   </span>
                 </span>
               </button>
             </li>
             <li class="tarot-slot">
-              <button class="tarot-card" type="button" data-tarot="The Magician" data-tarot-id="magician" aria-pressed="false" aria-label="The Magician — flip to read the aphorism">
+              <button class="tarot-card" type="button" data-tarot="The Magician" data-tarot-id="magician" aria-pressed="false" aria-label="The Magician: flip to read the aphorism">
                 <span class="tarot-inner">
                   <span class="tarot-face tarot-front">
                     <span class="tarot-num">I</span>
@@ -344,7 +414,7 @@
               </button>
             </li>
             <li class="tarot-slot">
-              <button class="tarot-card" type="button" data-tarot="The Hanged Man" data-tarot-id="hanged-man" aria-pressed="false" aria-label="The Hanged Man — flip to read the aphorism">
+              <button class="tarot-card" type="button" data-tarot="The Hanged Man" data-tarot-id="hanged-man" aria-pressed="false" aria-label="The Hanged Man: flip to read the aphorism">
                 <span class="tarot-inner">
                   <span class="tarot-face tarot-front">
                     <span class="tarot-num">XII</span>
@@ -352,14 +422,14 @@
                     <span class="tarot-name">The Hanged Man</span>
                   </span>
                   <span class="tarot-face tarot-back" aria-hidden="true">
-                    <span class="tarot-aph">What waits in stillness is not lost.</span>
+                    <span class="tarot-aph">Sit still long enough and the knot unties itself.</span>
                     <span class="tarot-sign">THE TAROT CLUB · XII</span>
                   </span>
                 </span>
               </button>
             </li>
             <li class="tarot-slot">
-              <button class="tarot-card" type="button" data-tarot="The Hermit" data-tarot-id="hermit" aria-pressed="false" aria-label="The Hermit — flip to read the aphorism">
+              <button class="tarot-card" type="button" data-tarot="The Hermit" data-tarot-id="hermit" aria-pressed="false" aria-label="The Hermit: flip to read the aphorism">
                 <span class="tarot-inner">
                   <span class="tarot-face tarot-front">
                     <span class="tarot-num">IX</span>
@@ -374,7 +444,7 @@
               </button>
             </li>
             <li class="tarot-slot">
-              <button class="tarot-card" type="button" data-tarot="Death" data-tarot-id="death" aria-pressed="false" aria-label="Death — flip to read the aphorism">
+              <button class="tarot-card" type="button" data-tarot="Death" data-tarot-id="death" aria-pressed="false" aria-label="Death: flip to read the aphorism">
                 <span class="tarot-inner">
                   <span class="tarot-face tarot-front">
                     <span class="tarot-num">XIII</span>
@@ -389,7 +459,7 @@
               </button>
             </li>
             <li class="tarot-slot">
-              <button class="tarot-card" type="button" data-tarot="The Moon" data-tarot-id="moon" aria-pressed="false" aria-label="The Moon — flip to read the aphorism">
+              <button class="tarot-card" type="button" data-tarot="The Moon" data-tarot-id="moon" aria-pressed="false" aria-label="The Moon: flip to read the aphorism">
                 <span class="tarot-inner">
                   <span class="tarot-face tarot-front">
                     <span class="tarot-num">XVIII</span>
@@ -397,14 +467,14 @@
                     <span class="tarot-name">The Moon</span>
                   </span>
                   <span class="tarot-face tarot-back" aria-hidden="true">
-                    <span class="tarot-aph">Not every shadow is a warning; some are a way.</span>
+                    <span class="tarot-aph">Some shadows point the way. The others only watch.</span>
                     <span class="tarot-sign">THE TAROT CLUB · XVIII</span>
                   </span>
                 </span>
               </button>
             </li>
             <li class="tarot-slot">
-              <button class="tarot-card" type="button" data-tarot="The Star" data-tarot-id="star" aria-pressed="false" aria-label="The Star — flip to read the aphorism">
+              <button class="tarot-card" type="button" data-tarot="The Star" data-tarot-id="star" aria-pressed="false" aria-label="The Star: flip to read the aphorism">
                 <span class="tarot-inner">
                   <span class="tarot-face tarot-front">
                     <span class="tarot-num">XVII</span>
@@ -419,7 +489,7 @@
               </button>
             </li>
             <li class="tarot-slot">
-              <button class="tarot-card" type="button" data-tarot="Wheel of Fortune" data-tarot-id="wheel-of-fortune" aria-pressed="false" aria-label="Wheel of Fortune — flip to read the aphorism">
+              <button class="tarot-card" type="button" data-tarot="Wheel of Fortune" data-tarot-id="wheel-of-fortune" aria-pressed="false" aria-label="Wheel of Fortune: flip to read the aphorism">
                 <span class="tarot-inner">
                   <span class="tarot-face tarot-front">
                     <span class="tarot-num">X</span>
@@ -427,7 +497,7 @@
                     <span class="tarot-name">Wheel of Fortune</span>
                   </span>
                   <span class="tarot-face tarot-back" aria-hidden="true">
-                    <span class="tarot-aph">The wheel remembers no one — turn anyway.</span>
+                    <span class="tarot-aph">The wheel remembers nobody. Turn anyway.</span>
                     <span class="tarot-sign">THE TAROT CLUB · X</span>
                   </span>
                 </span>
@@ -517,7 +587,7 @@
             <span class="eyebrow">THE LEDGER · LIVE NUMBERS</span>
           </p>
           <h2 class="title" id="stats-title">THE LEDGER</h2>
-          <p class="lead">Numbers kept in the fog. Live from GitHub while the signal reaches; the last honest reading holds when it doesn't.</p>
+          <p class="lead">Numbers kept in the fog, refreshed from GitHub while the signal holds. When it drops, the last honest reading stays put.</p>
         </header>
 
         <div class="stats-grid">
@@ -571,7 +641,7 @@
             <span class="eyebrow">THE ARCHIVE · GITHUB</span>
           </p>
           <h2 class="title" id="projects-title">THE ARCHIVE</h2>
-          <p class="lead">Repositories pulled live from GitHub — recent, non-fork and readable. The archive updates itself; the fog does not.<br>
+          <p class="lead">Repositories pulled live from GitHub: recent, non-fork, readable. The archive updates itself; the fog does not.<br>
             <a class="viewall" href="https://github.com/Atlas-BES" target="_blank" rel="noopener">View all on GitHub
               <svg class="svg-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 10 10 2M4 2h6v6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>
             </a>
@@ -605,7 +675,7 @@
             <span class="eyebrow">THE TRANSMISSION · YOUTUBE</span>
           </p>
           <h2 class="title" id="videos-title">THE TRANSMISSION</h2>
-          <p class="lead">No embeds, no keys, no broken players — three doorways to the channel and whatever is behind it.</p>
+          <p class="lead">Nothing embedded, nothing to break. Three links into the channel: all of it, the newest uploads, and the playlists.</p>
         </header>
 
         <div class="vid-grid">
@@ -616,8 +686,8 @@
               <span class="glyph" aria-hidden="true">☾</span>
             </span>
             <span class="vid-body">
-              <b>@AtlasBES — Full Channel</b>
-              <span class="vid-desc">DIY, tech and design. Everything in one place.</span>
+              <b>@AtlasBES · Full Channel</b>
+              <span class="vid-desc">The whole channel: DIY, tech and design.</span>
               <span class="proj-link">OPEN YOUTUBE
                 <svg class="svg-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 10 10 2M4 2h6v6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>
               </span>
@@ -631,7 +701,7 @@
             </span>
             <span class="vid-body">
               <b>Latest Uploads</b>
-              <span class="vid-desc">Newest first. The most recent dispatches.</span>
+              <span class="vid-desc">The latest dispatches, newest first.</span>
               <span class="proj-link">BROWSE UPLOADS
                 <svg class="svg-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 10 10 2M4 2h6v6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>
               </span>
@@ -675,7 +745,7 @@
         </div>
         <p class="epi-kicker eyebrow">EPILOGUE</p>
         <h2 class="epi-line" id="epilogue-title">The fog does not lift.<br>You learn to see through it.</h2>
-        <p class="epi-copy">Everything here is original, hand-built and monochrome on purpose: no framework, no tracking, no build step. The walkers keep walking whether or not anyone watches. If you came for the board, it is one page over.</p>
+        <p class="epi-copy">Everything here is original, hand-built and monochrome on purpose: static HTML, CSS and vanilla JS, no framework, no tracking. The walkers keep walking whether or not anyone watches. If you came for the board, it is one page over.</p>
         <div class="hero-cta epi-cta">
           <a class="btn btn-primary" href="chess.html">
             <span>Enter the Fog Board</span>
@@ -704,7 +774,7 @@
         <a href="https://www.youtube.com/@AtlasBES" target="_blank" rel="noopener">YouTube ↗</a>
       </nav>
       <p class="fcopy">© <span id="year">2026</span> Atlas · The Void Fog Edition</p>
-      <p class="fcredit">Built by hand with static HTML, CSS and vanilla JS · Three.js vendored locally · fonts self-hosted. Mood inspired by <em>Lord of Mysteries</em>; every word on this site is original and nothing is reproduced.</p>
+      <p class="fcredit">Built by hand with static HTML, CSS and vanilla JS · Three.js vendored locally · fonts self-hosted. Mood inspired by <em>Lord of Mysteries</em>; every word here is original.</p>
     </div>
   </footer>
 
@@ -732,10 +802,10 @@
   </svg>
 
   <!-- ── Scripts: vendor → scene → birds → effects → app ─────── -->
-  <script src="assets/vendor/three.global.js"></script>
-  <script src="void-scene.js" defer></script>
-  <script src="birds.js" defer></script>
-  <script src="effects.js" defer></script>
-  <script src="app.js?v=3" defer></script>
+  <script src="assets/vendor/three.global.js?v=4" defer></script>
+  <script src="void-scene.js?v=4" defer></script>
+  <script src="birds.js?v=4" defer></script>
+  <script src="effects.js?v=4" defer></script>
+  <script src="app.js?v=4" defer></script>
 </body>
 </html>

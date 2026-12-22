@@ -120,6 +120,7 @@
 
   /* camera state */
   var cam = { mx: 0, my: 0, mxT: 0, myT: 0, scroll: 0, tScroll: 0 };
+  var mobView = false, maxScroll = 0;
 
   /* ── small helpers ────────────────────────────────────────────── */
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
@@ -137,7 +138,6 @@
   var rng = mulberry32(0x1a71a5);
   function rr(a, b) { return a + (b - a) * rng(); }
   function pick(arr) { return arr[(rng() * arr.length) | 0]; }
-  function isMobileView() { return window.innerWidth < 760 || window.innerWidth / Math.max(1, window.innerHeight) < 0.82; }
 
   function onMedia(mq, fn) {
     if (!mq) return;
@@ -176,21 +176,27 @@
      structure (stairs, bridge, playground piece, gate) is one draw
      call per material. MeshBasicMaterial needs only positions. */
   function mergeParts(parts) {
-    var total = 0, i, j, chunks = [], v = new THREE.Vector3();
+    var total = 0, i, j, prepared = [];
     for (i = 0; i < parts.length; i++) {
       var src = parts[i].geom;
       var g = src.index ? src.toNonIndexed() : src;
       var pos = g.attributes.position.array;
-      var m = parts[i].matrix;
-      var out = new Float32Array(pos.length);
-      for (j = 0; j < pos.length; j += 3) {
-        v.set(pos[j], pos[j + 1], pos[j + 2]).applyMatrix4(m);
-        out[j] = v.x; out[j + 1] = v.y; out[j + 2] = v.z;
-      }
-      chunks.push(out); total += out.length;
+      prepared.push({ pos: pos, e: parts[i].matrix.elements });
+      total += pos.length;
     }
     var merged = new Float32Array(total), off = 0;
-    for (i = 0; i < chunks.length; i++) { merged.set(chunks[i], off); off += chunks[i].length; }
+    for (i = 0; i < prepared.length; i++) {
+      var p = prepared[i].pos, e = prepared[i].e, n = p.length;
+      /* inline affine transform (same as Matrix4.applyMatrix4) straight into
+         the shared buffer: no per-part arrays, no per-vertex Vector3 churn */
+      for (j = 0; j < n; j += 3) {
+        var x = p[j], y = p[j + 1], z = p[j + 2];
+        merged[off + j] = e[0] * x + e[4] * y + e[8] * z + e[12];
+        merged[off + j + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
+        merged[off + j + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+      }
+      off += n;
+    }
     var geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(merged, 3));
     geo.computeBoundingSphere();
@@ -538,7 +544,8 @@
         uTime: { value: 0 },
         uGlowAmt: { value: 0.2 },
         uAccentAmt: { value: 0.15 },
-        uNoise: { value: 0.12 }
+        uNoise: { value: 0.12 },
+        uDetail: { value: 1 }
       },
       vertexShader: [
         'varying vec3 vWorld;',
@@ -550,7 +557,7 @@
       ].join('\n'),
       fragmentShader: [
         'uniform vec3 uLow; uniform vec3 uMid; uniform vec3 uHigh; uniform vec3 uAccent; uniform vec3 uGlow;',
-        'uniform vec2 uGlowPos; uniform float uSplit; uniform float uTime; uniform float uGlowAmt; uniform float uAccentAmt; uniform float uNoise;',
+        'uniform vec2 uGlowPos; uniform float uSplit; uniform float uTime; uniform float uGlowAmt; uniform float uAccentAmt; uniform float uNoise; uniform float uDetail;',
         'varying vec3 vWorld;',
         'float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }',
         'float vnoise(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);',
@@ -562,7 +569,7 @@
         '  col = mix(col, uLow, smoothstep(uSplit + 5.0, uSplit - 30.0, y));',
         '  vec2 p = vec2(vWorld.x * 0.013, y * 0.05);',
         '  float n = fbm(p + vec2(uTime * 0.011, -uTime * 0.0035));',
-        '  float n2 = fbm(p * 2.3 + vec2(-uTime * 0.018, uTime * 0.006) + 4.7);',
+        '  float n2 = uDetail > 0.5 ? fbm(p * 2.3 + vec2(-uTime * 0.018, uTime * 0.006) + 4.7) : n;',
         '  float clouds = (n * 0.62 + n2 * 0.38 - 0.5) * 2.0;',
         '  float band = exp(-pow((y - uSplit) / 24.0, 2.0));',
         '  col *= 1.0 + clouds * uNoise * (0.45 + 0.75 * band);',
@@ -591,11 +598,12 @@
         uSeaGlow: { value: new THREE.Color() },
         uTime: { value: 0 },
         uAlpha: { value: 0.92 },
-        uNoise: { value: 0.1 }
+        uNoise: { value: 0.1 },
+        uDetail: { value: 1 }
       },
       vertexShader: skyMat.vertexShader,
       fragmentShader: [
-        'uniform vec3 uSeaA; uniform vec3 uSeaB; uniform vec3 uSeaGlow; uniform float uTime; uniform float uAlpha; uniform float uNoise;',
+        'uniform vec3 uSeaA; uniform vec3 uSeaB; uniform vec3 uSeaGlow; uniform float uTime; uniform float uAlpha; uniform float uNoise; uniform float uDetail;',
         'varying vec3 vWorld;',
         'float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }',
         'float vnoise(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);',
@@ -604,7 +612,7 @@
         'void main(){',
         '  vec2 p = vWorld.xz * 0.016;',
         '  float n = fbm(p + vec2(uTime * 0.014, uTime * 0.009));',
-        '  float n2 = fbm(p * 2.4 - vec2(uTime * 0.022, -uTime * 0.008) + 3.1);',
+        '  float n2 = uDetail > 0.5 ? fbm(p * 2.4 - vec2(uTime * 0.022, -uTime * 0.008) + 3.1) : n;',
         '  float c = smoothstep(0.28, 0.78, n * 0.62 + n2 * 0.38);',
         '  vec3 col = mix(uSeaA, uSeaB, c);',
         '  float r = length(vWorld.xz - vec2(0.0, 0.8));',
@@ -1344,13 +1352,14 @@
       for (i = 0; i < byType[t].length; i++) byType[t][i].slot = i;
     }
 
-    var bodyMeshes = {};
+    var bodyMeshes = {}, bodyList = [];
     ['adult', 'child', 'elder'].forEach(function (t) {
       var n = byType[t].length;
       var m = new THREE.InstancedMesh(bodyGeo, bodyMats[t], n);
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       m.count = n; m.frustumCulled = false;
       bodyMeshes[t] = m;
+      bodyList.push(m);
       scene.add(m);
     });
     /* two instances per figure: [left, right] limbs */
@@ -1366,7 +1375,7 @@
     scene.add(shadowMesh);
 
     FIG = {
-      all: all, bodyMeshes: bodyMeshes, legMesh: legMesh, armMesh: armMesh, shadowMesh: shadowMesh,
+      all: all, bodyMeshes: bodyMeshes, bodyList: bodyList, legMesh: legMesh, armMesh: armMesh, shadowMesh: shadowMesh,
       speed: 1.22, sample: { x: 0, y: 0, z: 0, nx: 0, nz: 0 }
     };
     ZERO_M = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -1485,6 +1494,21 @@
      BOOT / RENDERER / LIFECYCLE
      ══════════════════════════════════════════════════════════════ */
 
+  /* Scene atmosphere (fog wash, cloth weave, grain, vignette). The
+     page may ship its own .void-atmos markup (void-demo.html); if not,
+     inject it right above the canvas so index.html gets the same
+     grain / weave layer the 3D scene expects. */
+  function ensureAtmos() {
+    if (document.querySelector('.void-atmos')) return;
+    var d = document.createElement('div');
+    d.className = 'void-atmos';
+    d.setAttribute('aria-hidden', 'true');
+    d.innerHTML = '<div class="void-fog"></div><div class="void-weave"></div><div class="void-grain"></div><div class="void-vignette"></div>';
+    var parent = document.body || document.documentElement;
+    if (canvas && canvas.parentNode === parent) parent.insertBefore(d, canvas.nextSibling);
+    else parent.appendChild(d);
+  }
+
   function boot() {
     if (booted) return;
     booted = true;
@@ -1496,11 +1520,13 @@
       canvas.setAttribute('aria-hidden', 'true');
       if (document.body) document.body.insertBefore(canvas, document.body.firstChild);
     }
+    ensureAtmos();
 
     var root = document.documentElement;
     lowPowerClass = root.classList.contains('low-power') ||
       !!(navigator.connection && navigator.connection.saveData) ||
-      (navigator.hardwareConcurrency || 8) <= 2;
+      (navigator.hardwareConcurrency || 8) <= 2 ||
+      (navigator.deviceMemory || 8) <= 2;
     if (lowPowerClass) root.classList.add('low-power');
 
     if (!window.THREE) { fallback('THREE global missing'); return; }
@@ -1529,7 +1555,7 @@
 
   function start() {
     renderer = new THREE.WebGLRenderer({
-      canvas: canvas, antialias: true, alpha: false,
+      canvas: canvas, antialias: !lowPowerClass, alpha: false,
       powerPreference: 'low-power', stencil: false, depth: true
     });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1579,14 +1605,20 @@
 
     window.addEventListener('resize', onResize, { passive: true });
     window.addEventListener('orientationchange', onResize, { passive: true });
+    window.addEventListener('load', measureScroll, { once: true });
+    if ('ResizeObserver' in window) {
+      try { new ResizeObserver(measureScroll).observe(document.body); } catch (e) {}
+    }
+    window.addEventListener('pagehide', function () { stopLoop(); });
+    window.addEventListener('pageshow', function (e) {
+      if (e.persisted && !reduced && quality !== 'off' && !userPaused && !document.hidden) startLoop();
+    });
+    /* app.js, chess.js and void-demo.html all dispatch 'atlas-theme' when the
+       theme flips; a second data-theme observer only re-ran applyTheme */
     window.addEventListener('atlas-theme', function (e) {
       var t = e && e.detail && e.detail.theme;
       applyTheme(t);
     });
-    try {
-      var mo = new MutationObserver(function () { applyTheme(); });
-      mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    } catch (e) {}
 
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) { stopLoop(); }
@@ -1619,8 +1651,13 @@
     });
   }
 
+  function measureScroll() {
+    var doc = document.documentElement;
+    maxScroll = Math.max(0, doc.scrollHeight - doc.clientHeight);
+  }
+
   function pixelRatioNow() {
-    var mob = isMobileView();
+    var mob = mobView;
     var dprCap = Math.min(window.devicePixelRatio || 1, 1.25);
     var s = sharp ? 0.95 : (mob ? 0.62 : 0.70);
     if (lowPowerClass) s *= 0.72;
@@ -1634,12 +1671,13 @@
   function resizeRenderer(force) {
     if (!renderer) return;
     var w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight);
-    var mob = isMobileView();
+    var mob = mobView = (w < 760 || w / h < 0.82);
     camera.aspect = w / h;
     camera.fov = mob ? 54 : 50;
     camera.updateProjectionMatrix();
     renderer.setPixelRatio(pixelRatioNow());
     renderer.setSize(w, h, false);
+    measureScroll();
     if (!force && !active) renderOnce(staticTime);
   }
 
@@ -1685,6 +1723,9 @@
   function applyQualityState(resize) {
     sharp = quality === 'sharp';
     roomOff = quality === 'off';
+    /* low power drops the second noise octave in the sky + sea shaders */
+    if (skyMat) skyMat.uniforms.uDetail.value = lowPowerClass ? 0 : 1;
+    if (seaMat) seaMat.uniforms.uDetail.value = lowPowerClass ? 0 : 1;
     document.body.classList.toggle('room-sharp', sharp);
     if (roomOff) document.body.dataset.roomOff = '1';
     else document.body.dataset.roomOff = '';
@@ -1762,12 +1803,10 @@
   function updateCamera(t, dt) {
     cam.mx += (cam.mxT - cam.mx) * Math.min(1, dt * 2.6);
     cam.my += (cam.myT - cam.my) * Math.min(1, dt * 2.6);
-    var doc = document.documentElement;
-    var maxScroll = doc.scrollHeight - doc.clientHeight;
-    cam.tScroll = maxScroll > 8 ? clamp((window.scrollY || doc.scrollTop || 0) / maxScroll, 0, 1) : 0;
+    cam.tScroll = maxScroll > 8 ? clamp((window.scrollY || 0) / maxScroll, 0, 1) : 0;
     cam.scroll += (cam.tScroll - cam.scroll) * Math.min(1, dt === 0 ? 1 : dt * 2.2);
 
-    var mob = isMobileView();
+    var mob = mobView;
     var s = cam.scroll;
     var bx = mob ? 1.1 : 1.6;
     var by = (mob ? 8.8 : 5.6) + s * 5.6;
@@ -1833,6 +1872,7 @@
     for (var s = 0; s < ashSystems.length; s++) {
       var sys = ashSystems[s];
       if (sys.crimson) {
+        if (!currentDark) continue;   /* hidden in the light theme */
         for (var k = 0; k < sys.count; k++) {
           var cp = sys.pos, b = sys.base;
           cp[k * 3] = b[k * 3] + Math.sin(t * 0.22 + sys.ph[k]) * 1.4;
@@ -1871,7 +1911,7 @@
     if (skyMat) skyMat.uniforms.uTime.value = t;
     if (seaMat) seaMat.uniforms.uTime.value = t;
     if (FIG) {
-      for (var k in FIG.bodyMeshes) FIG.bodyMeshes[k].instanceMatrix.needsUpdate = true;
+      for (var k = 0; k < FIG.bodyList.length; k++) FIG.bodyList[k].instanceMatrix.needsUpdate = true;
       FIG.legMesh.instanceMatrix.needsUpdate = true;
       FIG.armMesh.instanceMatrix.needsUpdate = true;
       FIG.shadowMesh.instanceMatrix.needsUpdate = true;
@@ -1884,7 +1924,9 @@
     else document.addEventListener('DOMContentLoaded', fn, { once: true });
   }
   whenDomReady(function () {
-    if ('requestAnimationFrame' in window) requestAnimationFrame(boot);
-    else setTimeout(boot, 0);
+    if (!('requestAnimationFrame' in window)) { setTimeout(boot, 0); return; }
+    /* let the first frame (hero copy + CSS layers) paint before the WebGL
+       build blocks the main thread */
+    requestAnimationFrame(function () { setTimeout(boot, 0); });
   });
 })();

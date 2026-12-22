@@ -209,12 +209,14 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Light backdrop: gray-fog paper wash + faint grain (fixed layer) */
+/* Light backdrop: gray-fog paper wash + faint grain (fixed layer).
+   z-index 0 keeps it above body's own background paint and below the
+   3D canvas (also z 0, later in the tree), atmosphere (1) and content (10). */
 body::before {
   content: '';
   position: fixed;
   inset: -4%;
-  z-index: -1;
+  z-index: 0;
   pointer-events: none;
   background-color: var(--bg);
   background-image:
@@ -526,6 +528,10 @@ section[id], header[id] { scroll-margin-top: 104px; }
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  /* padding + negative margin gives the link a 41px-tall hit area without
+     changing the pill's visual height */
+  padding: 10px 6px;
+  margin: -10px -6px;
   text-decoration: none;
   color: var(--ink);
   font-family: var(--font-display);
@@ -899,8 +905,6 @@ html[data-theme="light"] .theme-toggle .ico-moon { display: block; }
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
   background: var(--glass);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
   padding: 11px 0;
   width: 100%;
 }
@@ -1016,9 +1020,9 @@ html[data-theme="light"] .theme-toggle .ico-moon { display: block; }
   position: relative;
   border: 1px solid var(--line);
   border-radius: var(--radius);
+  /* --panel is 82–88% opaque: blurring the animated canvas behind it was
+     almost invisible and forced a re-blur of every card each frame */
   background: var(--panel);
-  -webkit-backdrop-filter: blur(10px) saturate(1.05);
-  backdrop-filter: blur(10px) saturate(1.05);
   box-shadow: var(--shadow-sm);
   transition: transform .32s var(--ease-spring), box-shadow .32s ease,
               border-color .3s ease, background-color .3s ease;
@@ -1173,8 +1177,6 @@ html[data-theme="dark"] .panel::before { border-color: var(--stitch); }
   color: var(--ink);
   font: inherit;
   cursor: pointer;
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
   transition: transform .3s var(--ease-spring), border-color .25s ease,
               background-color .25s ease, box-shadow .3s ease, opacity .3s ease;
 }
@@ -1568,8 +1570,6 @@ html[data-theme="dark"] .tarot-front {
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--glass);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
   font-family: var(--font-mono);
   font-size: 16px;
   line-height: 1.4;
@@ -1713,8 +1713,6 @@ html[data-theme="dark"] .tarot-front {
 .site-footer {
   border-top: 1px solid var(--line);
   background: var(--glass);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
   padding: 44px 0 56px;
 }
 .footer-inner {
@@ -1922,10 +1920,10 @@ html.reveal-armed .reveal.in {
 .low-power .nav-chess { animation: none !important; }
 .low-power .grain { display: none; }
 .low-power #lamp { display: none; }
-.low-power .panel,
+.low-power #intro { display: none !important; }
+.low-power .fog-band { will-change: auto; }
 .low-power .site-nav,
-.low-power .ticker,
-.low-power .site-footer { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.low-power .page-id { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .low-power .hero-glitch,
 .low-power .hero-name::before,
 .low-power .hero-name::after { animation: none !important; opacity: .22; }
@@ -1937,6 +1935,28 @@ html.reveal-armed .reveal.in {
 .low-power .ticker-track { animation-duration: 120s; }
 .low-power .seq-motto { transition-duration: .2s; }
 
+/* ── Higher contrast request: strengthen ink, lines and drop glass ── */
+@media (prefers-contrast: more) {
+  :root {
+    --ink-2: #1c1b19;
+    --muted: #3a3835;
+    --line: rgba(20, 19, 18, .55);
+    --line-strong: rgba(20, 19, 18, .85);
+    --text-shadow: none;
+  }
+  html[data-theme="dark"] {
+    --ink-2: #f4efe3;
+    --muted: #cbd6e8;
+    --line: rgba(214, 229, 248, .45);
+    --line-strong: rgba(214, 229, 248, .82);
+  }
+  .site-nav, .page-id { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .hero-glitch, .hero-name::before, .hero-name::after { opacity: 0; }
+  .divider { opacity: .9; }
+  .orbit-track { opacity: .6; }
+  .orbit-text { opacity: 1; }
+}
+
 /* ── Reduced motion ─────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
@@ -1947,6 +1967,7 @@ html.reveal-armed .reveal.in {
   }
   #intro { display: none !important; }
   #lamp { display: none !important; }
+  .fog-band, .ticker-track, .hero-orbit { will-change: auto; }
   .ticker-track { animation: none !important; width: auto; flex-wrap: wrap; }
   .ticker-group[aria-hidden="true"] { display: none; }
   .ticker-group { white-space: normal; padding: 0 16px; line-height: 2; }
@@ -2071,10 +2092,14 @@ html.reveal-armed .reveal.in {
   .pager { justify-content: center; }
   .pg-num { order: 3; width: 100%; text-align: center; }
   .divider svg { height: 32px; }
-  .panel, .site-nav, .ticker, .site-footer { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .site-nav, .page-id { -webkit-backdrop-filter: none; backdrop-filter: none; }
   #totop { right: 14px; bottom: 76px; width: 46px; height: 46px; }
   .room-toggle { right: 14px; bottom: 16px; }
-  .hero-orbit { animation: none; }
+  /* phones: hold the atmosphere still instead of compositing huge moving
+     fog / moon / wordmark layers over the live 3D canvas */
+  .fog-band, .crimson-moon, .hero-orbit, .brand-mark, .fmark, .dotpulse, .tb-piece, .nav-chess { animation: none; }
+  .fog-band { will-change: auto; }
+  .hero-core, .epi-line { animation: none !important; background-position: 50% 50%; }
   .crimson-moon { top: 6vh; right: 6vw; width: clamp(64px, 16vw, 110px); opacity: .74; }
 }
 

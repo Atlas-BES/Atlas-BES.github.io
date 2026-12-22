@@ -134,7 +134,7 @@ function initNav() {
 
   window.addEventListener('resize', () => {
     if (window.innerWidth > 980 && isOpen()) setOpen(false);
-  });
+  }, { passive: true });
 
   /* scroll spy: highlight the section currently on stage */
   const links = $$('.nav-link[data-spy]', nav);
@@ -171,12 +171,18 @@ function initScrollChrome() {
   const toTop = $('#totop');
   const nav = $('#siteNav');
   let ticking = false;
+  let maxScroll = 1;
+
+  /* the document height only changes on resize or content growth — keep it
+     cached so scrolling never reads layout (scrollHeight) per frame */
+  function measure() {
+    const doc = document.documentElement;
+    maxScroll = Math.max(1, doc.scrollHeight - window.innerHeight);
+  }
 
   function update() {
     ticking = false;
-    const doc = document.documentElement;
-    const max = Math.max(1, doc.scrollHeight - window.innerHeight);
-    const ratio = clamp(window.scrollY / max, 0, 1);
+    const ratio = clamp(window.scrollY / maxScroll, 0, 1);
     if (bar) bar.style.width = (ratio * 100).toFixed(2) + '%';
     if (toTop) toTop.classList.toggle('show', window.scrollY > 460);
     if (nav) nav.classList.toggle('scrolled', window.scrollY > 24);
@@ -184,8 +190,17 @@ function initScrollChrome() {
   function request() {
     if (!ticking) { ticking = true; requestAnimationFrame(update); }
   }
+  function remeasure() {
+    measure();
+    request();
+  }
   window.addEventListener('scroll', request, { passive: true });
-  window.addEventListener('resize', request);
+  window.addEventListener('resize', remeasure, { passive: true });
+  window.addEventListener('load', remeasure, { once: true });
+  if ('ResizeObserver' in window) {
+    try { new ResizeObserver(remeasure).observe(document.body); } catch (_) {}
+  }
+  measure();
   update();
 
   const scrollTop = () => {
@@ -264,6 +279,7 @@ function initLamp() {
   let idle = false;
 
   function frame() {
+    if (document.hidden) { idle = true; return; }
     x += (tx - x) * 0.08;
     y += (ty - y) * 0.08;
     lamp.style.transform = 'translate3d(' + (x - 280).toFixed(1) + 'px,' + (y - 280).toFixed(1) + 'px,0)';
@@ -294,26 +310,54 @@ function initOrbit() {
 
   const hero = document.getElementById('hero');
   let visible = true;
-  if (hero && 'IntersectionObserver' in window) {
-    new IntersectionObserver((entries) => {
-      visible = entries[0].isIntersecting;
-    }, { rootMargin: '80px' }).observe(hero);
-  }
-
+  let raf = 0;
   let offset = 0;          /* percent of the loop */
   const speed = 1.7;       /* percent per second */
+  const minDt = 1 / 20;    /* startOffset re-lays out SVG text: 20fps is plenty */
   let last = 0;
 
   function tick(now) {
-    requestAnimationFrame(tick);
-    if (document.hidden || !visible) { last = 0; return; }
+    raf = 0;
+    if (document.hidden || !visible || reducedMotion.matches || isLowPower()) { last = 0; return; }
     if (!last) last = now;
     const dt = Math.min((now - last) / 1000, 0.05);
-    last = now;
-    offset = (offset + dt * speed) % 100;
-    tp.setAttribute('startOffset', offset.toFixed(3) + '%');
+    if (dt >= minDt) {
+      last = now;
+      offset = (offset + dt * speed) % 100;
+      tp.setAttribute('startOffset', offset.toFixed(2) + '%');
+    }
+    raf = requestAnimationFrame(tick);
   }
-  requestAnimationFrame(tick);
+
+  function sync() {
+    if (raf || document.hidden || !visible || reducedMotion.matches || isLowPower()) return;
+    last = 0;
+    raf = requestAnimationFrame(tick);
+  }
+
+  if (hero && 'IntersectionObserver' in window) {
+    new IntersectionObserver((entries) => {
+      visible = entries[0].isIntersecting;
+      if (visible) sync();
+    }, { rootMargin: '80px' }).observe(hero);
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    } else {
+      sync();
+    }
+  });
+  if (typeof reducedMotion.addEventListener === 'function') {
+    reducedMotion.addEventListener('change', () => {
+      if (reducedMotion.matches) {
+        if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      } else {
+        sync();
+      }
+    });
+  }
+  sync();
 }
 
 /* ────────────────────────────────────────────────────────────────
@@ -325,13 +369,26 @@ function initSpotlight() {
 
   let pending = null;
   let raf = 0;
+  let lastEl = null;
+  let lastRect = null;
+  let rectDirty = true;
+
+  function markRectDirty() { rectDirty = true; }
+  window.addEventListener('scroll', markRectDirty, { passive: true });
+  window.addEventListener('resize', markRectDirty, { passive: true });
 
   function flush() {
     raf = 0;
     if (!pending) return;
     const { el, cx, cy } = pending;
     pending = null;
-    const r = el.getBoundingClientRect();
+    /* one rect read per hovered panel, not one per pointermove frame */
+    if (rectDirty || el !== lastEl || !lastRect) {
+      lastEl = el;
+      lastRect = el.getBoundingClientRect();
+      rectDirty = false;
+    }
+    const r = lastRect;
     if (!r.width || !r.height) return;
     el.style.setProperty('--mx', (((cx - r.left) / r.width) * 100).toFixed(1) + '%');
     el.style.setProperty('--my', (((cy - r.top) / r.height) * 100).toFixed(1) + '%');
@@ -436,12 +493,12 @@ function fmtNum(n) {
 }
 
 function pulseStats() {
-  $$('.stat').forEach((card) => {
-    card.classList.remove('pulse');
-    /* restart the animation on a fresh frame */
-    void card.offsetWidth;
-    card.classList.add('pulse');
-  });
+  const cards = $$('.stat');
+  if (!cards.length) return;
+  cards.forEach((card) => card.classList.remove('pulse'));
+  /* restart the animation on a fresh frame — one reflow for all cards */
+  void document.body.offsetWidth;
+  cards.forEach((card) => card.classList.add('pulse'));
 }
 
 function applyStats(stats) {

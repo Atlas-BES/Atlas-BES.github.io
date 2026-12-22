@@ -296,19 +296,25 @@ html.dopa-effects .dopa-magnet-active { will-change: translate; }
   100% { opacity: 0; transform: translate(-50%, -50%) translateY(-34px) scale(1); }
 }
 
-/* ── Tarot whisper toast ─────────────────────────────────────── */
+/* ── Tarot whisper toast ─────────────────────────────────────────
+   Sits in the bottom control strip: centred between the bottom-left
+   sound toggle and the bottom-right fog / back-to-top controls on
+   desktop, and tucked bottom-left on phones (where the sound toggle is
+   hidden) so it never covers a control or a card footer. pointer-events
+   none and auto-hides. */
 .dopa-tarot {
   position: fixed;
-  left: 18px;
-  bottom: 78px;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   z-index: 140;
-  width: 198px;
-  height: 116px;
+  width: 196px;
+  max-width: calc(100vw - 24px);
+  height: 112px;
   perspective: 760px;
   pointer-events: none;
   opacity: 0;
   visibility: hidden;
-  transform: translateY(10px);
+  transform: translate(-50%, 10px);
   transition: opacity .22s ease, transform .22s ease, visibility 0s linear .26s;
   font-family: var(--fx-font-tentacle);
   color: var(--fx-ink);
@@ -316,7 +322,7 @@ html.dopa-effects .dopa-magnet-active { will-change: translate; }
 .dopa-tarot.is-show {
   opacity: 1;
   visibility: visible;
-  transform: none;
+  transform: translate(-50%, 0);
   transition: opacity .22s ease, transform .22s ease, visibility 0s linear 0s;
 }
 .dopa-tarot-inner {
@@ -392,7 +398,14 @@ html.dopa-effects .dopa-magnet-active { will-change: translate; }
   opacity: .8;
 }
 @media (max-width: 640px) {
-  .dopa-tarot { left: 10px; bottom: 66px; width: 168px; height: 108px; }
+  .dopa-tarot {
+    left: 12px;
+    bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+    width: 164px;
+    height: 100px;
+    transform: translate(0, 10px);
+  }
+  .dopa-tarot.is-show { transform: none; }
   .dopa-tarot-aph { font-size: 12px; }
 }
 

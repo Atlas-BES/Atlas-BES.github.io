@@ -20,7 +20,7 @@
       moves: ['a1a8'],
       verdict: 'Checkmate',
       hint: 'A rook loves an empty rank. Yours has one waiting on the eighth.',
-      summary: 'The king hides behind three pawns. The eighth rank is a corridor with no doors.'
+      summary: 'The king hides behind three pawns; the eighth rank has no doors.'
     },
     {
       id: 'scholars-thread',
@@ -33,7 +33,7 @@
       moves: ['h5f7'],
       verdict: 'Checkmate',
       hint: 'Two pieces already point at the same square. Only one of them has to be brave.',
-      summary: 'The oldest trap in the book. The bishop on c4 and the queen on h5 both lean on f7.'
+      summary: 'The oldest trap in the book — bishop and queen both lean on f7.'
     },
     {
       id: 'bridge-of-d8',
@@ -46,7 +46,7 @@
       moves: ['d2d8', 'b6d8', 'd1d8'],
       verdict: 'Checkmate',
       hint: 'Trade the queen first. The rook on the other end of the file finishes the sentence.',
-      summary: 'Two heavy pieces on one file. The first sacrifice clears the bridge; the second crosses it.'
+      summary: 'Two heavy pieces on one file: the first sacrifice clears the bridge.'
     },
     {
       id: 'crown-through-c8',
@@ -59,7 +59,7 @@
       moves: ['c1c8', 'a8c8', 'b7c8q'],
       verdict: 'Checkmate',
       hint: 'Give up the rook so the pawn may be crowned on the same square.',
-      summary: 'A pawn on the seventh rank is a promise. The rook clears the altar and the pawn arrives as a queen.'
+      summary: 'The rook clears the altar; the pawn arrives as a queen.'
     },
     {
       id: 'coronation',
@@ -72,7 +72,7 @@
       moves: ['f7f8q'],
       verdict: 'Checkmate',
       hint: 'Walk the pawn home. The promotion itself is the check.',
-      summary: 'The king on h8 is boxed in by his own pawn. Step forward and let the new queen speak.'
+      summary: 'The king is boxed in by his own pawn. Promote with check.'
     },
     {
       id: 'anastasias-lamp',
@@ -85,7 +85,7 @@
       moves: ['a5h5'],
       verdict: 'Checkmate',
       hint: 'The knight owns g6 and g8. Only the h-file is missing.',
-      summary: "The knight on e7 guards both escape lamps — bring the rook across and the h-file seals the room."
+      summary: 'The knight guards g6 and g8; the rook seals the h-file.'
     },
     {
       id: 'smothered-choir',
@@ -98,7 +98,7 @@
       moves: ['b3g8', 'f8g8', 'h6f7'],
       verdict: 'Checkmate',
       hint: 'Offer the queen on g8. The knight on h6 defends that square — and then finds f7.',
-      summary: 'A king crowded by his own family. Sacrifice the queen so the rook must sit on g8, then the knight sings.'
+      summary: 'A crowded king. Sacrifice the queen on g8, then the knight sings.'
     },
     {
       id: 'pawns-fork',
@@ -111,7 +111,7 @@
       moves: ['d4d5', 'c6b6', 'd5e6', 'f7e6'],
       verdict: 'Wins the exchange',
       hint: 'A pawn on the fifth rank can touch two homes at once. Push it and see which pieces flinch.',
-      summary: 'Squares do not care about rank or file — they only care about love. This pawn is a nozzle for both a queen and a rook.'
+      summary: 'One pawn on the fifth rank touches a queen and a rook.'
     },
     {
       id: 'royal-fork',
@@ -124,7 +124,7 @@
       moves: ['d5e7', 'g8f8', 'e7c8'],
       verdict: 'Wins the queen',
       hint: 'A knight on the sixth rank can touch a king and a queen in the same breath.',
-      summary: 'The king and queen sit two files apart. One jump and the knight is a bridge with two exits.'
+      summary: 'King and queen two files apart. One jump, two exits.'
     },
     {
       id: 'pinned-bishop',
@@ -137,7 +137,7 @@
       moves: ['e5f6', 'g7f6'],
       verdict: 'Wins a knight for a pawn',
       hint: 'The knight on f6 is the only thing between your bishop and a queen. Take it with the cheaper piece.',
-      summary: 'The bishop on g5 stares straight at d8 along a thread. The knight on f6 is the knot in that thread — and a pawn is enough to cut it.'
+      summary: 'The knight on f6 is the knot in the bishop diagonal — cut it with a pawn.'
     },
     {
       id: 'the-hanged-queen',
@@ -149,7 +149,7 @@
       moves: ['h4h8', 'g8h8'],
       verdict: 'Draw by stalemate',
       hint: 'You are a lone queen against a queen, a rook and a bishop. The only draw is to give the queen and leave your own king with no moves.',
-      summary: 'A lone queen against a queen, a rook and a bishop. Offer her on h8: after the king takes, the king on h1 has three squares and all of them are poisoned.'
+      summary: 'Offer the queen on h8; after Kxh8 every escape square is poisoned.'
     },
     {
       id: 'outflank',
@@ -162,7 +162,7 @@
       moves: ['b6a6', 'b8c7', 'b5b6', 'c7c8', 'a6a7'],
       verdict: 'Queens the pawn',
       hint: 'Sitting in front of the pawn is not enough. Step to the side — a6 — so the pawn can advance with check.',
-      summary: 'King and pawn against king, the purest argument in chess. The king that steps aside lets the pawn speak.'
+      summary: 'Step aside to a6, advance with check, and escort the pawn home.'
     }
   ];
 
