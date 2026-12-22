@@ -3,99 +3,85 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Atlas — Builder · DIY Projects · Creative Design</title>
-  <meta name="description" content="Atlas — open-source patches and DIY builds. Chess engines in monochrome. A gray fog, an infinite staircase, white silhouettes.">
-  <meta name="theme-color" content="#cfcfcf">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230a0a0a'/%3E%3Cpath d='M3 13h10v-1H9.5L9 6.5 10.5 5l-1-2-2 2-1.5 1.5L5 10l1 1-3 1z' fill='%23f2f2f2'/%3E%3Crect x='3' y='11' width='10' height='1' fill='%23f2f2f2'/%3E%3C/svg%3E">
-  <link rel="preload" href="assets/fonts/vt323.woff2" as="font" type="font/woff2" crossorigin>
+  <title>Atlas — Above the Gray Fog · Builder, DIY, Chess, Design</title>
+  <meta name="description" content="Atlas — builder, DIY tinkerer, chess player and designer. A monochrome void: an endless line of walkers, a staircase, a gate, and a fog board one page over.">
+  <meta name="theme-color" content="#d6d5d2">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230a1220'/%3E%3Cpath d='M8 2.4a5.6 5.6 0 1 0 0 11.2A4.4 4.4 0 1 1 8 2.4z' fill='%23ece6d8'/%3E%3Ccircle cx='8' cy='8' r='1.7' fill='%23c8102e'/%3E%3C/svg%3E">
   <link rel="preload" href="assets/fonts/silkscreen-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/vt323.woff2" as="font" type="font/woff2" crossorigin>
   <script>
-    /* flag weak devices early so heavy decorative layers can be skipped */
+    /* flag weak devices / data-saver before decorative modules boot */
     (function () { try {
       if ((navigator.connection && navigator.connection.saveData) || (navigator.hardwareConcurrency || 8) <= 2) {
         document.documentElement.classList.add('low-power');
       }
     } catch (e) {} })();
   </script>
-  <link rel="stylesheet" href="styles.css?v=2">
+  <link rel="stylesheet" href="assets/fonts/tentacle.css?v=3">
+  <link rel="stylesheet" href="styles.css?v=3">
+  <link rel="stylesheet" href="void-scene.css?v=3">
+  <link rel="stylesheet" href="birds.css?v=3">
+  <link rel="stylesheet" href="effects.css?v=3">
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
 
-  <!-- ── Animated gray-fog backdrop (original fog studio backdrop) ── -->
+  <!-- ── Layered backdrop: 3D void (0) · atmosphere (1) · birds (2) · effects (3) ── -->
   <canvas id="roomCanvas" aria-hidden="true"></canvas>
-  <div class="pixel-grid" aria-hidden="true"></div>
-  <div class="fog-field" aria-hidden="true"><div class="fog-band f1"></div><div class="fog-band f2"></div><div class="fog-band f3"></div></div>
-  <canvas id="crowCanvas" aria-hidden="true"></canvas>
-  <div id="roomOverlay" aria-hidden="true"></div>
-  <div id="roomVignette" aria-hidden="true"></div>
-  <div class="room-glow rg1" aria-hidden="true"></div><div class="room-glow rg2" aria-hidden="true"></div><div class="room-glow rg3" aria-hidden="true"></div>
-  <canvas id="chessCanvas" aria-hidden="true"></canvas>
-  <div class="dither" aria-hidden="true"></div>
-  <div class="scanlines" aria-hidden="true"></div>
+  <div id="atmos" aria-hidden="true">
+    <div class="fog-band f1"></div>
+    <div class="fog-band f2"></div>
+    <div class="fog-band f3"></div>
+    <div class="crimson-moon"></div>
+    <div class="grain"></div>
+    <div class="vignette"></div>
+  </div>
   <div id="lamp" aria-hidden="true"></div>
-  <div class="progress" id="pbar" aria-hidden="true"></div>
+  <div id="pbar" aria-hidden="true"></div>
 
-  <!-- ── Cover / Prologue ─────────────────────────────────────── -->
-  <header id="hero" class="hero" aria-labelledby="hero-title">
-    <div class="page-id" aria-label="Atlas profile">
-      <span class="page-id-name">Atlas</span>
-      <span class="page-id-role">Tech Extremist · DIY, chess &amp; design</span>
-      <span class="page-id-stats">♟ <span id="m-repos">—</span> repos · ★ <span id="m-stars">—</span> · <span id="m-followers">—</span> followers</span>
+  <!-- ── Page-load curtain: pure CSS, leaves on its own (skipped on reduced motion) ── -->
+  <div id="intro" aria-hidden="true">
+    <div class="intro-inner">
+      <span class="intro-mark">◆</span>
+      <span class="intro-word">ABOVE THE GRAY FOG</span>
+      <span class="intro-sub">OPENING THE LINE</span>
     </div>
-    <div class="hero-inner">
-      <div class="hero-orbit-stage">
-        <svg class="hero-orbit" viewBox="0 0 280 150" role="img" aria-label="Builder ◆ DIY Projects ◆ Creative Design">
-          <defs>
-            <path id="orbitPath" d="M 28 75 A 112 41 0 1 1 252 75 A 112 41 0 1 1 28 75 Z" />
-          </defs>
-          <ellipse class="orbit-track" cx="140" cy="75" rx="112" ry="41" />
-          <text class="orbit-text">
-            <textPath id="orbitTextPath" href="#orbitPath" startOffset="2%">Builder ◆ DIY Projects ◆ Creative Design ◆ Builder ◆ DIY Projects ◆ Creative Design ◆</textPath>
-          </text>
-        </svg>
-        <h1 class="hero-name" id="hero-title" data-text="ATLAS" aria-label="ATLAS">
-          <span class="hero-glitch" aria-hidden="true">ATLAS</span>
-          <span class="hero-core" aria-hidden="true">ATLAS</span>
-        </h1>
-      </div>
+  </div>
 
-      <nav class="nav-pill" aria-label="Primary">
-        <a href="#hero" class="active" aria-current="page">Home</a>
-        <a href="#board" class="nav-icon" aria-label="Board" title="Board">
-          <svg class="nav-ico" viewBox="0 0 16 16" aria-hidden="true">
-            <rect x="1.5" y="1.5" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5"/>
-            <rect x="2.6" y="2.6" width="5.2" height="5.2" fill="currentColor"/>
-            <rect x="8.2" y="8.2" width="5.2" height="5.2" fill="currentColor"/>
-          </svg>
-          <span class="nav-label">Board</span>
+  <!-- ── Navigation ────────────────────────────────────────────── -->
+  <div class="nav-shell">
+    <nav class="site-nav" id="siteNav" aria-label="Primary">
+      <a class="brand" href="#hero" aria-label="Atlas — back to the cover">
+        <span class="brand-mark" aria-hidden="true">◆</span>
+        <span class="brand-text">ATLAS</span>
+      </a>
+
+      <button class="nav-toggle" id="navToggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="navMenu">
+        <span class="nav-bar" aria-hidden="true"></span>
+        <span class="nav-bar" aria-hidden="true"></span>
+        <span class="nav-bar" aria-hidden="true"></span>
+      </button>
+
+      <div class="nav-menu" id="navMenu">
+        <a class="nav-link" href="#hero" data-spy="hero">Home</a>
+        <a class="nav-link" href="#line" data-spy="line">The Line</a>
+        <a class="nav-link" href="#projects" data-spy="projects">Projects</a>
+        <a class="nav-link" href="#videos" data-spy="videos">Videos</a>
+        <a class="nav-chess" href="chess.html" aria-label="Chess — enter the Fog Board">
+          <span class="nav-chess-ico" aria-hidden="true">♞</span>
+          <span>Chess</span>
         </a>
-        <a href="#projects" class="nav-icon" aria-label="Browse Projects" title="Browse Projects">
-          <svg class="nav-ico" viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M1.5 3.5h4.3l1.5 1.9h7.2v7.1h-13z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="miter"/>
-          </svg>
-          <span class="nav-label">Browse Projects</span>
+        <span class="nav-sep" aria-hidden="true"></span>
+        <a class="nav-ext" href="https://github.com/Atlas-BES" target="_blank" rel="noopener">
+          GitHub
+          <svg class="svg-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 10 10 2M4 2h6v6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>
         </a>
-        <a href="#videos" class="nav-icon" aria-label="Videos" title="Videos">
-          <svg class="nav-ico" viewBox="0 0 16 16" aria-hidden="true">
-            <rect x="1.5" y="4.2" width="8.6" height="7.6" fill="none" stroke="currentColor" stroke-width="1.5"/>
-            <path d="M10.1 7.2 14.5 4.7v6.6l-4.4-2.5z" fill="currentColor"/>
-          </svg>
-          <span class="nav-label">Videos</span>
+        <a class="nav-ext" href="https://www.youtube.com/@AtlasBES" target="_blank" rel="noopener">
+          YouTube
+          <svg class="svg-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 10 10 2M4 2h6v6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>
         </a>
-        <a href="https://www.youtube.com/@AtlasBES" class="nav-icon" target="_blank" rel="noopener" aria-label="YouTube" title="YouTube">
-          <svg class="nav-ico" viewBox="0 0 16 16" aria-hidden="true">
-            <path fill-rule="evenodd" clip-rule="evenodd" fill="currentColor" d="M3.1 3.2h9.8c1.15 0 2.1.95 2.1 2.1v5.4c0 1.15-.95 2.1-2.1 2.1H3.1C1.95 12.8 1 11.85 1 10.7V5.3c0-1.15.95-2.1 2.1-2.1zM6.2 5.6L10.4 8 6.2 10.4z"/>
-          </svg>
-          <span class="nav-label">YouTube</span>
-        </a>
-        <a href="https://github.com/Atlas-BES" class="nav-icon" target="_blank" rel="noopener" aria-label="GitHub" title="GitHub">
-          <svg class="nav-ico" viewBox="0 0 16 16" aria-hidden="true">
-            <path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
-          </svg>
-          <span class="nav-label">GitHub</span>
-        </a>
-        <button id="themeToggle" type="button" aria-label="Switch to void fog theme" title="Toggle theme">
+        <button id="themeToggle" class="theme-toggle" type="button" aria-label="Switch to the dark cloth theme" title="Toggle theme">
           <svg class="nav-ico ico-moon" viewBox="0 0 16 16" aria-hidden="true">
             <path d="M14 8.53A6 6 0 1 1 7.47 2a4.67 4.67 0 0 0 6.53 6.53z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
           </svg>
@@ -104,1515 +90,652 @@
             <path d="M8 1.2v1.7M8 13.1v1.7M1.2 8h1.7M13.1 8h1.7M3.2 3.2l1.2 1.2M11.6 11.6l1.2 1.2M12.8 3.2l-1.2 1.2M4.4 11.6l-1.2 1.2" stroke="currentColor" stroke-width="1.5"/>
           </svg>
         </button>
-      </nav>
+      </div>
+    </nav>
+  </div>
 
+  <!-- ── Cover / Prologue ──────────────────────────────────────── -->
+  <header id="hero" class="hero" aria-labelledby="hero-title">
+    <div class="hero-inner">
+      <p class="page-id reveal">
+        <span class="page-id-name">Atlas</span>
+        <span class="page-id-role">Builder · DIY · Chess · Design</span>
+        <span class="page-id-stats">
+          <span><span class="stat-mark" aria-hidden="true">♟</span> <span id="m-repos">—</span> repositories</span>
+          <span><span class="stat-mark" aria-hidden="true">★</span> <span id="m-stars">—</span> stars</span>
+          <span><span class="stat-mark" aria-hidden="true">✦</span> <span id="m-followers">—</span> followers</span>
+        </span>
+      </p>
+
+      <div class="hero-stage reveal">
+        <svg class="hero-orbit" viewBox="0 0 600 260" aria-hidden="true" focusable="false">
+          <defs>
+            <path id="orbitPath" d="M 35 130 A 265 105 0 1 1 565 130 A 265 105 0 1 1 35 130 Z"/>
+          </defs>
+          <ellipse class="orbit-track" cx="300" cy="130" rx="265" ry="105"/>
+          <text class="orbit-text">
+            <textPath id="orbitTextPath" href="#orbitPath" startOffset="0%">ABOVE THE GRAY FOG ◆ BUILDER ◆ DIY ◆ CHESS ◆ DESIGN ◆ ABOVE THE GRAY FOG ◆ KEEPER OF THE VOID ◆</textPath>
+          </text>
+        </svg>
+        <h1 class="hero-name" id="hero-title" data-text="ATLAS" aria-label="ATLAS">
+          <span class="hero-glitch" aria-hidden="true">ATLAS</span>
+          <span class="hero-core" aria-hidden="true">ATLAS</span>
+        </h1>
+      </div>
+
+      <p class="hero-prologue reveal">Above the gray fog there is no weather, no hour, no witness — only the quiet where a thought can be weighed before it is spent. Below it, a line of walkers never stops. This is where the work is kept.</p>
+      <p class="hero-bio reveal">Atlas — builder, DIY tinkerer, chess player, designer. Monochrome things that run without a build step and still feel alive.</p>
+
+      <div class="hero-cta reveal">
+        <a class="btn btn-primary" href="chess.html">
+          <span>Enter the Fog Board</span>
+          <span class="btn-ico" aria-hidden="true">♞</span>
+        </a>
+        <a class="btn btn-ghost" href="#line">
+          <span>Descend</span>
+          <svg class="svg-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.5v9M2.5 7 6 10.5 9.5 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>
+        </a>
+      </div>
     </div>
   </header>
 
-  <main id="main-content">
+  <!-- ── Prophecy ticker ───────────────────────────────────────── -->
+  <div class="ticker" role="marquee" aria-label="Whispers from the fog">
+    <div class="ticker-track">
+      <span class="ticker-group">ABOVE THE GRAY FOG <i class="tick-dot" aria-hidden="true">◆</i> THE LINE GOES ON <i class="tick-dot" aria-hidden="true">◆</i> EVERY WALKER COUNTS THE STEPS <i class="tick-dot" aria-hidden="true">◆</i> THE MOON IS CRIMSON TONIGHT <i class="tick-dot" aria-hidden="true">◆</i> A CLOWN LAUGHS IN SEQUENCE <i class="tick-dot" aria-hidden="true">◆</i> THE GATE DOES NOT OPEN, IT AGREES <i class="tick-dot" aria-hidden="true">◆</i> PRAISE THE FOOL <i class="tick-dot" aria-hidden="true">◆</i></span>
+      <span class="ticker-group" aria-hidden="true">ABOVE THE GRAY FOG <i class="tick-dot" aria-hidden="true">◆</i> THE LINE GOES ON <i class="tick-dot" aria-hidden="true">◆</i> EVERY WALKER COUNTS THE STEPS <i class="tick-dot" aria-hidden="true">◆</i> THE MOON IS CRIMSON TONIGHT <i class="tick-dot" aria-hidden="true">◆</i> A CLOWN LAUGHS IN SEQUENCE <i class="tick-dot" aria-hidden="true">◆</i> THE GATE DOES NOT OPEN, IT AGREES <i class="tick-dot" aria-hidden="true">◆</i> PRAISE THE FOOL <i class="tick-dot" aria-hidden="true">◆</i></span>
+    </div>
+  </div>
 
-    <!-- ── Chapter I · The Fog Board ───────────────────────────── -->
-    <section class="section" id="board" aria-labelledby="board-title">
+  <main id="main-content" tabindex="-1">
+
+    <!-- ── Chapter I · The Line Between Childhood and Death ────── -->
+    <section class="section" id="line" aria-labelledby="line-title">
       <div class="wrap">
-        <div class="sec-head reveal">
+        <header class="sec-head reveal">
           <span class="sec-num" aria-hidden="true">I</span>
-          <div class="sec-kicker">
-            <span class="badge"><span class="badge-arrow" aria-hidden="true"></span>CHAPTER I<span class="badge-arrow flip" aria-hidden="true"></span></span>
-            <span class="eyebrow">THE FOG BOARD · INTERACTIVE</span>
-            <span class="eyebrow-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+          <p class="sec-kicker">
+            <span class="badge">CHAPTER I</span>
+            <span class="eyebrow">THE LINE · CHILDHOOD TO DEATH</span>
+          </p>
+          <h2 class="title" id="line-title">THE LINE BETWEEN<br>CHILDHOOD AND DEATH</h2>
+          <p class="lead">The background is not decoration. It is a map. One line runs from the playground where you learned to fall to the gate where every staircase ends — and everything between belongs to whoever keeps walking.</p>
+        </header>
+
+        <div class="lore-grid">
+          <article class="lore-panel panel spot reveal" data-tilt>
+            <h3 class="panel-label">THE MAP BEHIND THE TYPE</h3>
+            <p>Start at the swing set. The ground there is soft, the rules are invented hourly, and nobody has told you yet what a sequence is. Childhood is the first station on the line, and the only one you remember without trying.</p>
+            <p>Follow the line outward. A procession of figures walks it in one direction — shoulders level, pace unchanged. They are not running from the gate. They are keeping an appointment, and some of them are counting under their breath.</p>
+            <p>Then the staircase lifts out of the fog, one pale step at a time. Each rung costs something: a name, a face, an hour you cannot get back. That is why the climbers look lighter the higher they go, and less like whoever started.</p>
+            <p>At the top sits the gate. It is not a wall and it does not judge. It only confirms what the staircase already knew. Death, in this diagram, is a door that agrees with you.</p>
+          </article>
+
+          <div class="scene-keys reveal" aria-label="Keys to the 3D scene">
+            <article class="scene-key panel spot" data-scene="playground" data-tilt>
+              <span class="scene-key-ico" aria-hidden="true">
+                <svg viewBox="0 0 48 48" focusable="false"><path d="M8 40V14M40 40V14M8 16h32M14 40V30m20 10V30M14 40h6m8 0h6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+              </span>
+              <div>
+                <h3>Playground</h3>
+                <b>Childhood</b>
+                <p>Where the line begins: scraped knees, invented rules, no memory of before.</p>
+              </div>
+            </article>
+            <article class="scene-key panel spot" data-scene="procession" data-tilt>
+              <span class="scene-key-ico" aria-hidden="true">
+                <svg viewBox="0 0 48 48" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10" cy="16" r="3.2"/><path d="M10 20v11m0-6-4 5m4-5 4 5m-4 3-3 7m3-7 3 7"/><circle cx="24" cy="16" r="3.2"/><path d="M24 20v11m0-6-4 5m4-5 4 5m-4 3-3 7m3-7 3 7"/><circle cx="38" cy="16" r="3.2"/><path d="M38 20v11m0-6-4 5m4-5 4 5m-4 3-3 7m3-7 3 7"/></g></svg>
+              </span>
+              <div>
+                <h3>The Procession</h3>
+                <b>Everyone in between</b>
+                <p>An endless line of walkers, one direction, no arrivals. Keep walking.</p>
+              </div>
+            </article>
+            <article class="scene-key panel spot" data-scene="staircase" data-tilt>
+              <span class="scene-key-ico" aria-hidden="true">
+                <svg viewBox="0 0 48 48" focusable="false"><path d="M5 41h9V32h9v-9h9v-9h9V6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter"/></svg>
+              </span>
+              <div>
+                <h3>The Staircase</h3>
+                <b>The climb</b>
+                <p>White steps rising. Each rung takes a little of the climber.</p>
+              </div>
+            </article>
+            <article class="scene-key panel spot" data-scene="gate" data-tilt>
+              <span class="scene-key-ico" aria-hidden="true">
+                <svg viewBox="0 0 48 48" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 42V21a12 12 0 0 1 24 0v21"/><path d="M24 42V18"/><path d="M6 42h36"/><circle cx="29" cy="29" r="1.8" fill="currentColor" stroke="none"/></g></svg>
+              </span>
+              <div>
+                <h3>The Gate</h3>
+                <b>Death</b>
+                <p>The last stair ends here. It agrees with you; it does not argue.</p>
+              </div>
+            </article>
           </div>
-          <h2 class="title" id="board-title">A GAME IN THE FOG</h2>
-          <p class="lead">Castling, en passant, promotion, checkmate. Play White against a CPU at your chosen Elo. Tap to move; drag-free, touch-friendly.</p>
         </div>
 
-        <div class="game-layout">
-          <!-- Board + controls -->
-          <div class="board-panel reveal">
-            <div class="board-frame" id="board-frame">
-              <canvas id="board2d" tabindex="0" role="application"
-                aria-label="Chess board. Play White against the CPU. Tap a white piece, then a marked square. Use arrow keys to move a cursor and Enter to select."
-                aria-describedby="game-status"></canvas>
-              <div id="capture-toasts" class="capture-toasts" aria-live="polite" aria-atomic="true"></div>
-              <div id="promo-modal" class="promo" role="dialog" aria-modal="true" aria-labelledby="promo-title" hidden>
-                <div class="promo-card">
-                  <h4 id="promo-title">PROMOTION</h4>
-                  <p>Choose a piece</p>
-                  <div class="promo-options">
-                    <button type="button" class="promo-btn" data-promo="q" aria-label="Promote to queen">♛</button>
-                    <button type="button" class="promo-btn" data-promo="r" aria-label="Promote to rook">♜</button>
-                    <button type="button" class="promo-btn" data-promo="b" aria-label="Promote to bishop">♝</button>
-                    <button type="button" class="promo-btn" data-promo="n" aria-label="Promote to knight">♞</button>
-                  </div>
-                  <button type="button" class="promo-cancel" id="promo-cancel">Cancel</button>
-                </div>
-              </div>
-            </div>
+        <!-- ── Sequence Ladder ── -->
+        <div class="ladder-wrap" id="sequence">
+          <header class="sub-head reveal">
+            <p class="eyebrow">INTERACTIVE · ELEVEN RUNGS</p>
+            <h3 class="sub-title">THE SEQUENCE LADDER</h3>
+            <p class="sub-lead">Every rung between the mud and the fog. Hover or tap a rung — the ladder does the rest.</p>
+          </header>
 
-            <div class="board-foot">
-              <span id="turnline">WHITE TO MOVE</span>
-              <span><svg class="svg-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1h2v2h1V1h2v2h1V1h2v3H9v5h1v2H2v-2h1V4H2z" fill="currentColor"/></svg> ATLAS // FOG</span>
-            </div>
+          <ol class="sequence-ladder reveal" aria-label="Sequence ladder, Mortal to The Fool">
+            <li class="seq-row" style="--rung:0">
+              <button class="seq-item" type="button" data-sequence="mortal" data-seq="0" aria-expanded="false">
+                <span class="seq-num" aria-hidden="true">I</span>
+                <span class="seq-name">Mortal</span>
+                <span class="seq-motto">Nothing yet. Everything still possible. Most people camp on this rung and call it a life.</span>
+              </button>
+            </li>
+            <li class="seq-row" style="--rung:1">
+              <button class="seq-item" type="button" data-sequence="spectator" data-seq="1" aria-expanded="false">
+                <span class="seq-num" aria-hidden="true">II</span>
+                <span class="seq-name">Spectator</span>
+                <span class="seq-motto">Watch first. Learn who the room thinks you are before it learns anything about you.</span>
+              </button>
+            </li>
+            <li class="seq-row" style="--rung:2">
+              <button class="seq-item" type="button" data-sequence="seer" data-seq="2" aria-expanded="false">
+                <span class="seq-num" aria-hidden="true">III</span>
+                <span class="seq-name">Seer</span>
+                <span class="seq-motto">The threads are visible now. Do not pull them in public.</span>
+              </button>
+            </li>
+            <li class="seq-row" style="--rung:3">
+              <button class="seq-item" type="button" data-sequence="clown" data-seq="3" aria-expanded="false">
+                <span class="seq-num" aria-hidden="true">IV</span>
+                <span class="seq-name">Clown</span>
+                <span class="seq-motto">Laugh on cue and the room forgets to look closer.</span>
+              </button>
+            </li>
+            <li class="seq-row" style="--rung:4">
+              <button class="seq-item" type="button" data-sequence="magician" data-seq="4" aria-expanded="false">
+                <span class="seq-num" aria-hidden="true">V</span>
+                <span class="seq-name">Magician</span>
+                <span class="seq-motto">Show them the empty sleeve, never the hand that fills it.</span>
+              </button>
+            </li>
+            <li class="seq-row" style="--rung:5">
+              <button class="seq-item" type="button" data-sequence="faceless" data-seq="5" aria-expanded="false">
+                <span class="seq-num" aria-hidden="true">VI</span>
+                <span class="seq-name">Faceless</span>
+                <span class="seq-motto">Borrow a face with good manners. Return it before anyone asks it questions.</span>
+              </button>
+            </li>
+            <li class="seq-row" style="--rung:6">
+              <button class="seq-item" type="button" data-sequence="marionettist" data-seq="6" aria-expanded="false">
+                <span class="seq-num" aria-hidden="true">VII</span>
+                <span class="seq-name">Marionettist</span>
+                <span class="seq-motto">Every person is a conversation. Learn where the strings attach.</span>
+              </button>
+            </li>
+            <li class="seq-row" style="--rung:7">
+              <button class="seq-item" type="button" data-sequence="bizarro-sorcerer" data-seq="7" aria-expanded="false">
+                <span class="seq-num" aria-hidden="true">VIII</span>
+                <span class="seq-name">Bizarro Sorcerer</span>
+                <span class="seq-motto">Pieces of you that even you do not photograph.</span>
+              </button>
+            </li>
+            <li class="seq-row" style="--rung:8">
+              <button class="seq-item" type="button" data-sequence="scholar-of-yore" data-seq="8" aria-expanded="false">
+                <span class="seq-num" aria-hidden="true">IX</span>
+                <span class="seq-name">Scholar of Yore</span>
+                <span class="seq-motto">The past is not gone. It is filed — and the index breathes.</span>
+              </button>
+            </li>
+            <li class="seq-row" style="--rung:9">
+              <button class="seq-item" type="button" data-sequence="attendant-of-mysteries" data-seq="9" aria-expanded="false">
+                <span class="seq-num" aria-hidden="true">X</span>
+                <span class="seq-name">Attendant of Mysteries</span>
+                <span class="seq-motto">Keep the keys to the rooms that do not exist.</span>
+              </button>
+            </li>
+            <li class="seq-row seq-row-top" style="--rung:10">
+              <button class="seq-item" type="button" data-sequence="the-fool" data-seq="10" aria-expanded="false">
+                <span class="seq-num" aria-hidden="true">XI</span>
+                <span class="seq-name">The Fool</span>
+                <span class="seq-motto">The highest rung is where you stop climbing and start pretending the stairs were yours.</span>
+              </button>
+            </li>
+          </ol>
+        </div>
 
-            <div class="controls" aria-label="Game controls">
-              <div class="chip-row actions">
-                <button type="button" id="btn-new" class="chip" title="Start a new game"><svg class="svg-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M10 6a4 4 0 1 1-1.2-2.85M10 1.4V4H7.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/></svg> NEW GAME</button>
-                <button type="button" id="btn-flip" class="chip" title="Flip board orientation (F)"><svg class="svg-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 1.5v9M1.5 4 4 1.5 6.5 4M8 10.5v-9M5.5 8 8 10.5 10.5 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/></svg> FLIP BOARD</button>
-                <button type="button" id="btn-hints" class="chip on" aria-pressed="true" title="Toggle legal move markers"><svg class="svg-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 .5 7.4 4.1 11 5.5 7.4 6.9 6 10.5 4.6 6.9 1 5.5 4.6 4.1z" fill="currentColor"/></svg> <span id="hints-text">HINTS ON</span></button>
-              </div>
-              <div class="chip-row">
-                <span class="chip-label">ICONS</span>
-                <div class="chip-group" role="group" aria-label="Piece icon style">
-                  <button type="button" class="chip set-btn on" data-set="classic" aria-pressed="true">CLASSIC</button>
-                  <button type="button" class="chip set-btn" data-set="bold" aria-pressed="false">BOLD</button>
-                  <button type="button" class="chip set-btn" data-set="line" aria-pressed="false">LINE</button>
-                  <button type="button" class="chip set-btn" data-set="solid" aria-pressed="false">SOLID</button>
-                  <button type="button" class="chip set-btn" data-set="neo" aria-pressed="false">NEO</button>
-                </div>
-              </div>
-              <div class="chip-row">
-                <span class="chip-label">VIEW</span>
-                <div class="chip-group" role="group" aria-label="Board view">
-                  <button type="button" class="chip view-btn on" data-view="2d" aria-pressed="true">2D</button>
-                  <button type="button" class="chip view-btn" data-view="25d" aria-pressed="false">2.5D</button>
-                  <button type="button" class="chip view-btn" data-view="3d" aria-pressed="false">3D</button>
-                </div>
-              </div>
-              <div class="chip-row">
-                <span class="chip-label">CPU</span>
-                <div class="chip-group" role="group" aria-label="CPU strength (Elo)">
-                  <button type="button" class="chip ai-btn on" data-elo="400" aria-pressed="true">400</button>
-                  <button type="button" class="chip ai-btn" data-elo="800" aria-pressed="false">800</button>
-                  <button type="button" class="chip ai-btn" data-elo="1200" aria-pressed="false">1200</button>
-                  <button type="button" class="chip ai-btn" data-elo="1600" aria-pressed="false">1600</button>
-                  <button type="button" class="chip ai-btn" data-elo="2000" aria-pressed="false">2000</button>
-                </div>
-              </div>
-              <p class="art-credit">PIECE ICONS: <a href="https://github.com/iconicFonts/chess-icons" target="_blank" rel="noopener">ICONICFONTS/CHESS-ICONS</a> · <a href="https://raw.githubusercontent.com/iconicFonts/chess-icons/main/LICENSE" target="_blank" rel="noopener">MIT</a> · ENGINE: IN-HOUSE MINIMAX</p>
-            </div>
-          </div>
+        <!-- ── Tarot Club ── -->
+        <div class="tarot-wrap" id="tarot">
+          <header class="sub-head reveal">
+            <p class="eyebrow">EIGHT CARDS · NO CHAIRS</p>
+            <h3 class="sub-title">THE TAROT CLUB</h3>
+            <p class="sub-lead">Flip a card. The table is in the fog and the cards accept no refunds.</p>
+          </header>
 
-          <!-- Left column -->
-          <aside class="side-col side-left" aria-label="Score and captures">
-            <div class="panel scoreboard reveal">
-              <h3 class="panel-label">SCOREBOARD</h3>
-              <div class="score-row">
-                <span class="sq-swatch white" aria-hidden="true"></span>
-                <span class="who">You · White</span>
-                <span class="score-num" id="score-w">0</span>
-              </div>
-              <div class="dash-rule" aria-hidden="true"></div>
-              <div class="score-row">
-                <span class="sq-swatch black" aria-hidden="true"></span>
-                <span class="who">CPU · Black</span>
-                <span class="score-num" id="score-b">0</span>
-              </div>
-              <div class="turn"><span class="turn-dot" id="tdot" aria-hidden="true"></span><span id="tlabel">Your turn</span></div>
-              <div class="status-box" id="game-status" role="status" aria-live="polite">Your move — pick a white piece</div>
-            </div>
-            <div class="panel caps-panel reveal">
-              <h3 class="panel-label">CAPTURED BY YOU</h3>
-              <div class="caps" id="cap-w" aria-label="Pieces captured by white"></div>
-            </div>
-            <div class="panel caps-panel reveal">
-              <h3 class="panel-label">CAPTURED BY CPU</h3>
-              <div class="caps" id="cap-b" aria-label="Pieces captured by black"></div>
-            </div>
-          </aside>
+          <ul class="tarot-row reveal" aria-label="Tarot Club cards">
+            <li class="tarot-slot">
+              <button class="tarot-card" type="button" data-tarot="The Fool" data-tarot-id="fool" aria-pressed="false" aria-label="The Fool — flip to read the aphorism">
+                <span class="tarot-inner">
+                  <span class="tarot-face tarot-front">
+                    <span class="tarot-num">0</span>
+                    <svg class="tarot-sigil" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><circle cx="23" cy="25" r="15" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="41" cy="9" r="3.4" fill="currentColor"/></svg>
+                    <span class="tarot-name">The Fool</span>
+                  </span>
+                  <span class="tarot-face tarot-back" aria-hidden="true">
+                    <span class="tarot-aph">Begin before the path agrees to exist.</span>
+                    <span class="tarot-sign">THE TAROT CLUB · 0</span>
+                  </span>
+                </span>
+              </button>
+            </li>
+            <li class="tarot-slot">
+              <button class="tarot-card" type="button" data-tarot="The Magician" data-tarot-id="magician" aria-pressed="false" aria-label="The Magician — flip to read the aphorism">
+                <span class="tarot-inner">
+                  <span class="tarot-face tarot-front">
+                    <span class="tarot-num">I</span>
+                    <svg class="tarot-sigil" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2"><path d="M24 6v36M6 24h36"/><circle cx="24" cy="24" r="8"/><circle cx="24" cy="24" r="2.4" fill="currentColor" stroke="none"/></g></svg>
+                    <span class="tarot-name">The Magician</span>
+                  </span>
+                  <span class="tarot-face tarot-back" aria-hidden="true">
+                    <span class="tarot-aph">Attention is the first act of creation.</span>
+                    <span class="tarot-sign">THE TAROT CLUB · I</span>
+                  </span>
+                </span>
+              </button>
+            </li>
+            <li class="tarot-slot">
+              <button class="tarot-card" type="button" data-tarot="The Hanged Man" data-tarot-id="hanged-man" aria-pressed="false" aria-label="The Hanged Man — flip to read the aphorism">
+                <span class="tarot-inner">
+                  <span class="tarot-face tarot-front">
+                    <span class="tarot-num">XII</span>
+                    <svg class="tarot-sigil" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M10 9h28M24 9v19M13 41l11-13 11 13"/><circle cx="24" cy="33" r="3.2" fill="currentColor" stroke="none"/></g></svg>
+                    <span class="tarot-name">The Hanged Man</span>
+                  </span>
+                  <span class="tarot-face tarot-back" aria-hidden="true">
+                    <span class="tarot-aph">What waits in stillness is not lost.</span>
+                    <span class="tarot-sign">THE TAROT CLUB · XII</span>
+                  </span>
+                </span>
+              </button>
+            </li>
+            <li class="tarot-slot">
+              <button class="tarot-card" type="button" data-tarot="The Hermit" data-tarot-id="hermit" aria-pressed="false" aria-label="The Hermit — flip to read the aphorism">
+                <span class="tarot-inner">
+                  <span class="tarot-face tarot-front">
+                    <span class="tarot-num">IX</span>
+                    <svg class="tarot-sigil" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="miter"><path d="M24 5v7M17 12h14l4 9v19H13V21z"/><path d="M24 21v11"/><circle cx="24" cy="26" r="2.6" fill="currentColor" stroke="none"/></g></svg>
+                    <span class="tarot-name">The Hermit</span>
+                  </span>
+                  <span class="tarot-face tarot-back" aria-hidden="true">
+                    <span class="tarot-aph">Carry your own lantern; the fog asks no questions.</span>
+                    <span class="tarot-sign">THE TAROT CLUB · IX</span>
+                  </span>
+                </span>
+              </button>
+            </li>
+            <li class="tarot-slot">
+              <button class="tarot-card" type="button" data-tarot="Death" data-tarot-id="death" aria-pressed="false" aria-label="Death — flip to read the aphorism">
+                <span class="tarot-inner">
+                  <span class="tarot-face tarot-front">
+                    <span class="tarot-num">XIII</span>
+                    <svg class="tarot-sigil" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M14 42V14a10 10 0 0 1 20 0v28"/><path d="M24 42V20"/><path d="M6 42h36"/><circle cx="30" cy="30" r="2" fill="currentColor" stroke="none"/></g></svg>
+                    <span class="tarot-name">Death</span>
+                  </span>
+                  <span class="tarot-face tarot-back" aria-hidden="true">
+                    <span class="tarot-aph">Every ending is a door with no latch.</span>
+                    <span class="tarot-sign">THE TAROT CLUB · XIII</span>
+                  </span>
+                </span>
+              </button>
+            </li>
+            <li class="tarot-slot">
+              <button class="tarot-card" type="button" data-tarot="The Moon" data-tarot-id="moon" aria-pressed="false" aria-label="The Moon — flip to read the aphorism">
+                <span class="tarot-inner">
+                  <span class="tarot-face tarot-front">
+                    <span class="tarot-num">XVIII</span>
+                    <svg class="tarot-sigil" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M32 8a17 17 0 1 0 0 32" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><circle cx="37" cy="13" r="2.6" fill="currentColor"/></svg>
+                    <span class="tarot-name">The Moon</span>
+                  </span>
+                  <span class="tarot-face tarot-back" aria-hidden="true">
+                    <span class="tarot-aph">Not every shadow is a warning; some are a way.</span>
+                    <span class="tarot-sign">THE TAROT CLUB · XVIII</span>
+                  </span>
+                </span>
+              </button>
+            </li>
+            <li class="tarot-slot">
+              <button class="tarot-card" type="button" data-tarot="The Star" data-tarot-id="star" aria-pressed="false" aria-label="The Star — flip to read the aphorism">
+                <span class="tarot-inner">
+                  <span class="tarot-face tarot-front">
+                    <span class="tarot-num">XVII</span>
+                    <svg class="tarot-sigil" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="miter"><path d="M24 5l4.6 14.4L43 24l-14.4 4.6L24 43l-4.6-14.4L5 24l14.4-4.6z"/><circle cx="24" cy="24" r="2.8" fill="currentColor" stroke="none"/></g></svg>
+                    <span class="tarot-name">The Star</span>
+                  </span>
+                  <span class="tarot-face tarot-back" aria-hidden="true">
+                    <span class="tarot-aph">Hope is a small light that refuses instruction.</span>
+                    <span class="tarot-sign">THE TAROT CLUB · XVII</span>
+                  </span>
+                </span>
+              </button>
+            </li>
+            <li class="tarot-slot">
+              <button class="tarot-card" type="button" data-tarot="Wheel of Fortune" data-tarot-id="wheel-of-fortune" aria-pressed="false" aria-label="Wheel of Fortune — flip to read the aphorism">
+                <span class="tarot-inner">
+                  <span class="tarot-face tarot-front">
+                    <span class="tarot-num">X</span>
+                    <svg class="tarot-sigil" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="24" cy="24" r="16"/><circle cx="24" cy="24" r="4" fill="currentColor" stroke="none"/><path d="M24 8v9M24 31v9M8 24h9M31 24h9M13 13l6.4 6.4M34.6 34.6 28 28M34.6 13 28 20M13 34.6 20 28"/></g></svg>
+                    <span class="tarot-name">Wheel of Fortune</span>
+                  </span>
+                  <span class="tarot-face tarot-back" aria-hidden="true">
+                    <span class="tarot-aph">The wheel remembers no one — turn anyway.</span>
+                    <span class="tarot-sign">THE TAROT CLUB · X</span>
+                  </span>
+                </span>
+              </button>
+            </li>
+          </ul>
+        </div>
 
-          <!-- Right column -->
-          <aside class="side-col side-right" aria-label="History and rules">
-            <div class="panel history-panel reveal">
-              <h3 class="panel-label">MOVE HISTORY</h3>
-              <div class="move-list" id="move-list" aria-live="polite">
-                <p class="empty">No moves yet.</p>
-              </div>
-            </div>
-            <div class="panel rules-panel reveal">
-              <h3 class="panel-label">HOUSE RULES</h3>
-              <ul class="howto">
-                <li>Tap piece → marked squares are legal moves</li>
-                <li>Dashed ring = capture · solid dot = quiet move</li>
-                <li>Full rules: castling, en passant, promotion</li>
-                <li>CPU plays Black at your chosen Elo</li>
-                <li>Pick icons, view, and CPU strength beneath the board</li>
-              </ul>
-            </div>
-          </aside>
+        <div class="divider reveal" aria-hidden="true">
+          <svg viewBox="0 0 640 48" focusable="false"><use href="#orn-tentacle"/></svg>
         </div>
 
         <nav class="pager reveal" aria-label="Chapter I navigation">
-          <a class="pg" href="#hero"><svg class="svg-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M10.5 6H1.5M5 2.5 1.5 6 5 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg> PROLOGUE</a>
+          <a class="pg" href="#hero">
+            <svg class="svg-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M10.5 6h-9M5 2.5 1.5 6 5 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>
+            PROLOGUE
+          </a>
           <span class="pg-num">// CHAPTER I //</span>
-          <a class="pg" href="#stats">CHAPTER II · NUMBERS <svg class="svg-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6h9M7 2.5 10.5 6 7 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a>
+          <a class="pg" href="#fogboard">
+            CHAPTER II · FOG BOARD
+            <svg class="svg-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6h9M7 2.5 10.5 6 7 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>
+          </a>
         </nav>
       </div>
     </section>
 
-    <!-- ── Chapter II · Live numbers ───────────────────────────── -->
-    <section class="section" id="stats" aria-labelledby="stats-title">
+    <!-- ── Chapter II · The Fog Board (chess teaser) ───────────── -->
+    <section class="section" id="fogboard" aria-labelledby="fogboard-title">
       <div class="wrap">
-        <div class="sec-head reveal">
-          <span class="sec-num" aria-hidden="true">II</span>
-          <div class="sec-kicker">
-            <span class="badge"><span class="badge-arrow" aria-hidden="true"></span>CHAPTER II<span class="badge-arrow flip" aria-hidden="true"></span></span>
-            <span class="eyebrow">SIGNAL TOWER · LIVE NUMBERS</span>
-            <span class="eyebrow-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+        <div class="teaser panel spot reveal" data-tilt>
+          <div class="teaser-copy">
+            <header class="sec-head sec-head-left">
+              <span class="sec-num" aria-hidden="true">II</span>
+              <p class="sec-kicker">
+                <span class="badge">CHAPTER II</span>
+                <span class="eyebrow">THE BOARD · SEPARATE PAGE</span>
+              </p>
+              <h2 class="title" id="fogboard-title">THE FOG BOARD</h2>
+              <p class="lead">The chess engine moved off this page and into a room of its own. It kept the rules, the five piece sets, the three views, and a CPU that can be told exactly how kind to be.</p>
+            </header>
+            <ul class="teaser-list">
+              <li><span class="tick" aria-hidden="true">◆</span> Full rules: castling, en passant, promotion, checkmate.</li>
+              <li><span class="tick" aria-hidden="true">◆</span> Play White against the CPU from 400 to 2000 Elo.</li>
+              <li><span class="tick" aria-hidden="true">◆</span> 2D, 2.5D and 3D views · tap, mouse or keyboard.</li>
+            </ul>
+            <div class="hero-cta">
+              <a class="btn btn-primary" href="chess.html">
+                <span>Enter the Fog Board</span>
+                <span class="btn-ico" aria-hidden="true">♞</span>
+              </a>
+              <span class="teaser-note">Opens the dedicated board page</span>
+            </div>
           </div>
-          <h2 class="title" id="stats-title">BY THE NUMBERS</h2>
-          <p class="lead">Live GitHub numbers. Offline? The cached values hold until the signal returns.</p>
-        </div>
-
-        <div class="stats-grid">
-          <article class="panel stat reveal">
-            <b id="s-repos">—</b>
-            <span>REPOSITORIES</span>
-            <i class="stat-glyph" aria-hidden="true">♜</i>
-          </article>
-          <article class="panel stat reveal">
-            <b id="s-commits">—</b>
-            <span>RECENT COMMITS</span>
-            <i class="stat-glyph" aria-hidden="true">♞</i>
-          </article>
-          <article class="panel stat reveal">
-            <b id="s-stars">—</b>
-            <span>STARS EARNED</span>
-            <i class="stat-glyph" aria-hidden="true">♛</i>
-          </article>
-          <article class="panel stat reveal">
-            <b id="s-followers">—</b>
-            <span>FOLLOWERS</span>
-            <i class="stat-glyph" aria-hidden="true">♝</i>
-          </article>
+          <div class="teaser-visual" aria-hidden="true">
+            <div class="teaser-board">
+              <span class="tb-piece on-light p1">♜</span>
+              <span class="tb-piece on-dark p2">♞</span>
+              <span class="tb-piece on-dark p3">♟</span>
+              <span class="tb-piece on-light p4">♔</span>
+              <span class="tb-piece on-dark p5">♛</span>
+            </div>
+            <p class="teaser-caption">ATLAS // FOG ENGINE</p>
+          </div>
         </div>
 
         <nav class="pager reveal" aria-label="Chapter II navigation">
-          <a class="pg" href="#board"><svg class="svg-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M10.5 6H1.5M5 2.5 1.5 6 5 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg> CHAPTER I · CHESS</a>
+          <a class="pg" href="#line">
+            <svg class="svg-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M10.5 6h-9M5 2.5 1.5 6 5 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>
+            CHAPTER I · THE LINE
+          </a>
           <span class="pg-num">// CHAPTER II //</span>
-          <a class="pg" href="#projects">CHAPTER III · PROJECTS <svg class="svg-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6h9M7 2.5 10.5 6 7 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a>
+          <a class="pg" href="#stats">
+            CHAPTER III · THE LEDGER
+            <svg class="svg-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6h9M7 2.5 10.5 6 7 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>
+          </a>
         </nav>
       </div>
     </section>
 
-    <!-- ── Chapter III · GitHub archive ────────────────────────── -->
+    <!-- ── Chapter III · The Ledger (live numbers) ──────────────── -->
+    <section class="section" id="stats" aria-labelledby="stats-title">
+      <div class="wrap">
+        <header class="sec-head reveal">
+          <span class="sec-num" aria-hidden="true">III</span>
+          <p class="sec-kicker">
+            <span class="badge">CHAPTER III</span>
+            <span class="eyebrow">THE LEDGER · LIVE NUMBERS</span>
+          </p>
+          <h2 class="title" id="stats-title">THE LEDGER</h2>
+          <p class="lead">Numbers kept in the fog. Live from GitHub while the signal reaches; the last honest reading holds when it doesn't.</p>
+        </header>
+
+        <div class="stats-grid">
+          <article class="panel stat spot reveal" data-tilt>
+            <span class="stat-glyph" aria-hidden="true">◈</span>
+            <b id="s-repos" data-count>—</b>
+            <span class="stat-label">REPOSITORIES</span>
+            <i class="stat-sub">Public repositories on GitHub</i>
+          </article>
+          <article class="panel stat spot reveal" data-tilt>
+            <span class="stat-glyph" aria-hidden="true">✦</span>
+            <b id="s-commits" data-count>—</b>
+            <span class="stat-label">RECENT COMMITS</span>
+            <i class="stat-sub">Pushes in the last 30 days</i>
+          </article>
+          <article class="panel stat spot reveal" data-tilt>
+            <span class="stat-glyph" aria-hidden="true">★</span>
+            <b id="s-stars" data-count>—</b>
+            <span class="stat-label">STARS EARNED</span>
+            <i class="stat-sub">Across public repositories</i>
+          </article>
+          <article class="panel stat spot reveal" data-tilt>
+            <span class="stat-glyph" aria-hidden="true">☾</span>
+            <b id="s-followers" data-count>—</b>
+            <span class="stat-label">FOLLOWERS</span>
+            <i class="stat-sub">Watchers on the line</i>
+          </article>
+        </div>
+
+        <nav class="pager reveal" aria-label="Chapter III navigation">
+          <a class="pg" href="#fogboard">
+            <svg class="svg-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M10.5 6h-9M5 2.5 1.5 6 5 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>
+            CHAPTER II · FOG BOARD
+          </a>
+          <span class="pg-num">// CHAPTER III //</span>
+          <a class="pg" href="#projects">
+            CHAPTER IV · THE ARCHIVE
+            <svg class="svg-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6h9M7 2.5 10.5 6 7 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>
+          </a>
+        </nav>
+      </div>
+    </section>
+
+    <!-- ── Chapter IV · The Archive (repositories) ──────────────── -->
     <section class="section" id="projects" aria-labelledby="projects-title">
       <div class="wrap">
-        <div class="sec-head reveal">
-          <span class="sec-num" aria-hidden="true">III</span>
-          <div class="sec-kicker">
-            <span class="badge"><span class="badge-arrow" aria-hidden="true"></span>CHAPTER III<span class="badge-arrow flip" aria-hidden="true"></span></span>
+        <header class="sec-head reveal">
+          <span class="sec-num" aria-hidden="true">IV</span>
+          <p class="sec-kicker">
+            <span class="badge">CHAPTER IV</span>
             <span class="eyebrow">THE ARCHIVE · GITHUB</span>
-            <span class="eyebrow-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-          </div>
-          <h2 class="title" id="projects-title">LIVE REPOSITORIES</h2>
-          <p class="lead">High-contrast cards, no clutter. Click through to GitHub.<br><a class="viewall" href="https://github.com/Atlas-BES" target="_blank" rel="noopener">View all <svg class="svg-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 10 10 2M4 2h6v6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a></p>
-        </div>
+          </p>
+          <h2 class="title" id="projects-title">THE ARCHIVE</h2>
+          <p class="lead">Repositories pulled live from GitHub — recent, non-fork and readable. The archive updates itself; the fog does not.<br>
+            <a class="viewall" href="https://github.com/Atlas-BES" target="_blank" rel="noopener">View all on GitHub
+              <svg class="svg-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 10 10 2M4 2h6v6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>
+            </a>
+          </p>
+        </header>
 
         <div class="proj-grid" id="proj-grid"></div>
         <p class="archive-note" id="archive-note" role="status" aria-live="polite">○ Syncing with GitHub…</p>
 
-        <nav class="pager reveal" aria-label="Chapter III navigation">
-          <a class="pg" href="#stats"><svg class="svg-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M10.5 6H1.5M5 2.5 1.5 6 5 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg> CHAPTER II · NUMBERS</a>
-          <span class="pg-num">// CHAPTER III //</span>
-          <a class="pg" href="#videos">CHAPTER IV · VIDEOS <svg class="svg-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6h9M7 2.5 10.5 6 7 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a>
+        <nav class="pager reveal" aria-label="Chapter IV navigation">
+          <a class="pg" href="#stats">
+            <svg class="svg-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M10.5 6h-9M5 2.5 1.5 6 5 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>
+            CHAPTER III · THE LEDGER
+          </a>
+          <span class="pg-num">// CHAPTER IV //</span>
+          <a class="pg" href="#videos">
+            CHAPTER V · THE TRANSMISSION
+            <svg class="svg-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6h9M7 2.5 10.5 6 7 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>
+          </a>
         </nav>
       </div>
     </section>
 
-    <!-- ── Chapter IV · Videos ─────────────────────────────────── -->
+    <!-- ── Chapter V · The Transmission (videos) ────────────────── -->
     <section class="section" id="videos" aria-labelledby="videos-title">
       <div class="wrap">
-        <div class="sec-head reveal">
-          <span class="sec-num" aria-hidden="true">IV</span>
-          <div class="sec-kicker">
-            <span class="badge"><span class="badge-arrow" aria-hidden="true"></span>CHAPTER IV<span class="badge-arrow flip" aria-hidden="true"></span></span>
+        <header class="sec-head reveal">
+          <span class="sec-num" aria-hidden="true">V</span>
+          <p class="sec-kicker">
+            <span class="badge">CHAPTER V</span>
             <span class="eyebrow">THE TRANSMISSION · YOUTUBE</span>
-            <span class="eyebrow-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-          </div>
-          <h2 class="title" id="videos-title">LATEST VIDEOS</h2>
-          <p class="lead">No live embeds — just direct links to the channel. No API keys, no broken players.</p>
-        </div>
+          </p>
+          <h2 class="title" id="videos-title">THE TRANSMISSION</h2>
+          <p class="lead">No embeds, no keys, no broken players — three doorways to the channel and whatever is behind it.</p>
+        </header>
 
         <div class="vid-grid">
-          <a class="vid reveal" href="https://www.youtube.com/@AtlasBES" target="_blank" rel="noopener">
-            <div class="vid-art">
+          <a class="vid panel spot reveal" href="https://www.youtube.com/@AtlasBES" target="_blank" rel="noopener" data-tilt>
+            <span class="vid-art">
               <span class="vid-tag">YOUTUBE</span>
               <span class="play" aria-hidden="true"></span>
-              <span class="glyph" aria-hidden="true">♞</span>
-            </div>
-            <div class="vid-body">
+              <span class="glyph" aria-hidden="true">☾</span>
+            </span>
+            <span class="vid-body">
               <b>@AtlasBES — Full Channel</b>
-              <p>DIY, tech, design. Watch on YouTube.</p>
-            </div>
+              <span class="vid-desc">DIY, tech and design. Everything in one place.</span>
+              <span class="proj-link">OPEN YOUTUBE
+                <svg class="svg-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 10 10 2M4 2h6v6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>
+              </span>
+            </span>
           </a>
-          <a class="vid reveal" href="https://www.youtube.com/@AtlasBES/videos" target="_blank" rel="noopener">
-            <div class="vid-art">
+          <a class="vid panel spot reveal" href="https://www.youtube.com/@AtlasBES/videos" target="_blank" rel="noopener" data-tilt>
+            <span class="vid-art">
               <span class="vid-tag">LATEST</span>
               <span class="play" aria-hidden="true"></span>
-              <span class="glyph" aria-hidden="true">♜</span>
-            </div>
-            <div class="vid-body">
+              <span class="glyph" aria-hidden="true">◆</span>
+            </span>
+            <span class="vid-body">
               <b>Latest Uploads</b>
-              <p>Newest first. Browse uploads.</p>
-            </div>
+              <span class="vid-desc">Newest first. The most recent dispatches.</span>
+              <span class="proj-link">BROWSE UPLOADS
+                <svg class="svg-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 10 10 2M4 2h6v6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>
+              </span>
+            </span>
           </a>
-          <a class="vid reveal" href="https://www.youtube.com/@AtlasBES/playlists" target="_blank" rel="noopener">
-            <div class="vid-art">
+          <a class="vid panel spot reveal" href="https://www.youtube.com/@AtlasBES/playlists" target="_blank" rel="noopener" data-tilt>
+            <span class="vid-art">
               <span class="vid-tag">SERIES</span>
               <span class="play" aria-hidden="true"></span>
-              <span class="glyph" aria-hidden="true">♛</span>
-            </div>
-            <div class="vid-body">
+              <span class="glyph" aria-hidden="true">✦</span>
+            </span>
+            <span class="vid-body">
               <b>Playlists &amp; Series</b>
-              <p>Step-by-step series. View playlists.</p>
-            </div>
+              <span class="vid-desc">Step-by-step runs you can finish in one sitting.</span>
+              <span class="proj-link">VIEW PLAYLISTS
+                <svg class="svg-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 10 10 2M4 2h6v6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>
+              </span>
+            </span>
           </a>
         </div>
 
-        <nav class="pager reveal" aria-label="Chapter IV navigation">
-          <a class="pg" href="#projects"><svg class="svg-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M10.5 6H1.5M5 2.5 1.5 6 5 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg> CHAPTER III · PROJECTS</a>
+        <nav class="pager reveal" aria-label="Chapter V navigation">
+          <a class="pg" href="#projects">
+            <svg class="svg-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M10.5 6h-9M5 2.5 1.5 6 5 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>
+            CHAPTER IV · THE ARCHIVE
+          </a>
           <span class="pg-num">// FIN //</span>
-          <a class="pg" href="#hero">BACK TO THE COVER <svg class="svg-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 10.5v-9M2.5 5 6 1.5 9.5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a>
+          <a class="pg" href="#hero">
+            BACK TO THE COVER
+            <svg class="svg-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 10.5v-9M2.5 5 6 1.5 9.5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>
+          </a>
         </nav>
       </div>
     </section>
 
-    <div class="endline" aria-hidden="true">
-      <span class="end-rule"></span>
-      <span class="end-text">[ &nbsp;END OF TRANSMISSION&nbsp; ]</span>
-      <span class="end-rule"></span>
-    </div>
-    <div class="pixel-rule" aria-hidden="true"></div>
+    <!-- ── Epilogue ─────────────────────────────────────────────── -->
+    <section class="epilogue" id="epilogue" aria-labelledby="epilogue-title">
+      <div class="wrap">
+        <div class="divider" aria-hidden="true">
+          <svg viewBox="0 0 640 48" focusable="false"><use href="#orn-tentacle"/></svg>
+        </div>
+        <p class="epi-kicker eyebrow">EPILOGUE</p>
+        <h2 class="epi-line" id="epilogue-title">The fog does not lift.<br>You learn to see through it.</h2>
+        <p class="epi-copy">Everything here is original, hand-built and monochrome on purpose: no framework, no tracking, no build step. The walkers keep walking whether or not anyone watches. If you came for the board, it is one page over.</p>
+        <div class="hero-cta epi-cta">
+          <a class="btn btn-primary" href="chess.html">
+            <span>Enter the Fog Board</span>
+            <span class="btn-ico" aria-hidden="true">♞</span>
+          </a>
+          <button class="btn btn-ghost" type="button" data-scroll-top>
+            <span>Return to the top</span>
+            <svg class="svg-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 10.5v-9M2.5 5 6 1.5 9.5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>
+          </button>
+        </div>
+      </div>
+    </section>
   </main>
 
-  <footer class="footer">
-    <div class="fmark" aria-hidden="true">♞</div>
-    <div class="flogo">ATLAS</div>
-    <nav class="flinks" aria-label="Footer">
-      <a href="https://github.com/Atlas-BES" target="_blank" rel="noopener">GitHub</a>
-      <a href="https://www.youtube.com/@AtlasBES" target="_blank" rel="noopener">YouTube</a>
-      <a href="#hero">Back to top <svg class="svg-ico" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 10.5v-9M2.5 5 6 1.5 9.5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg></a>
-    </nav>
-    <p class="fcopy">© 2026 Atlas · Tech Extremist · Gray Fog Edition</p>
+  <footer class="site-footer" id="colophon">
+    <div class="wrap footer-inner">
+      <div class="fmark" aria-hidden="true">◆</div>
+      <p class="flogo">ATLAS</p>
+      <nav class="flinks" aria-label="Footer">
+        <a href="#hero">Cover</a>
+        <a href="#line">The Line</a>
+        <a href="chess.html">Fog Board</a>
+        <a href="#projects">Projects</a>
+        <a href="#videos">Videos</a>
+        <a href="https://github.com/Atlas-BES" target="_blank" rel="noopener">GitHub ↗</a>
+        <a href="https://www.youtube.com/@AtlasBES" target="_blank" rel="noopener">YouTube ↗</a>
+      </nav>
+      <p class="fcopy">© <span id="year">2026</span> Atlas · The Void Fog Edition</p>
+      <p class="fcredit">Built by hand with static HTML, CSS and vanilla JS · Three.js vendored locally · fonts self-hosted. Mood inspired by <em>Lord of Mysteries</em>; every word on this site is original and nothing is reproduced.</p>
+    </div>
   </footer>
 
-  <button type="button" id="totop" aria-label="Back to top">↑</button>
-  <button type="button" id="roomToggle" aria-label="Toggle fog and 3D room"><span class="dotpulse"></span><span id="roomToggleLabel">FOG · SOFT</span></button>
+  <button type="button" id="totop" aria-label="Back to top" title="Back to top">
+    <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 13.5V2.5M3.5 7 8 2.5 12.5 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"/></svg>
+  </button>
 
-  <!-- ── Hanging monocle ornament (top right) ── -->
-  <div class="monocle" aria-hidden="true">
-    <svg viewBox="0 0 200 500" role="presentation" focusable="false">
-      <defs>
-        <radialGradient id="monocleLensGrad" cx="38%" cy="28%" r="80%">
-          <stop offset="0" stop-color="currentColor" stop-opacity=".18"/>
-          <stop offset=".55" stop-color="currentColor" stop-opacity=".05"/>
-          <stop offset="1" stop-color="currentColor" stop-opacity=".16"/>
-        </radialGradient>
-        <pattern id="monocleDots" width="5" height="5" patternUnits="userSpaceOnUse">
-          <circle cx="1" cy="1" r=".85" fill="currentColor"/>
-        </pattern>
-        <clipPath id="monocleLensClip">
-          <circle cx="100" cy="402" r="59.5"/>
-        </clipPath>
-      </defs>
+  <button type="button" id="roomToggle" class="room-toggle" aria-label="Toggle 3D fog scene: soft, sharp, off" title="Fog density">
+    <span class="dotpulse" aria-hidden="true"></span>
+    <span id="roomToggleLabel">FOG · SOFT</span>
+  </button>
 
-      <!-- top anchor plate + ring -->
-      <path d="M84 0h32v7q0 7-7 7H91q-7 0-7-7z" fill="currentColor"/>
-      <circle cx="100" cy="8" r="2.1" fill="var(--mono-cut)"/>
-      <circle cx="100" cy="17" r="5.2" fill="none" stroke="currentColor" stroke-width="2.4"/>
-
-      <!-- chain: alternating flat ovals and edge-on links (re-laid along a curve by the physics script) -->
-      <g id="monocleChain" fill="none" stroke="currentColor" stroke-width="2.3">
-        <ellipse cx="0" cy="0" rx="5.4" ry="8.8" transform="translate(102.8 30) rotate(-10)"/>
-        <rect x="-2" y="-7.4" width="4" height="14.8" rx="2" transform="translate(104 50) rotate(9)" stroke-width="2.1"/>
-        <ellipse cx="0" cy="0" rx="5.4" ry="8.8" transform="translate(104.5 70) rotate(-7)"/>
-        <rect x="-2" y="-7.4" width="4" height="14.8" rx="2" transform="translate(104.1 90) rotate(8)" stroke-width="2.1"/>
-        <ellipse cx="0" cy="0" rx="5.4" ry="8.8" transform="translate(103 110) rotate(-6)"/>
-        <rect x="-2" y="-7.4" width="4" height="14.8" rx="2" transform="translate(101.3 130) rotate(7)" stroke-width="2.1"/>
-        <ellipse cx="0" cy="0" rx="5.4" ry="8.8" transform="translate(99.3 150) rotate(-8)"/>
-        <rect x="-2" y="-7.4" width="4" height="14.8" rx="2" transform="translate(97.5 170) rotate(7)" stroke-width="2.1"/>
-        <ellipse cx="0" cy="0" rx="5.4" ry="8.8" transform="translate(96.1 190) rotate(-6)"/>
-        <rect x="-2" y="-7.4" width="4" height="14.8" rx="2" transform="translate(95.5 210) rotate(7)" stroke-width="2.1"/>
-        <ellipse cx="0" cy="0" rx="5.4" ry="8.8" transform="translate(95.8 230) rotate(-6)"/>
-        <rect x="-2" y="-7.4" width="4" height="14.8" rx="2" transform="translate(96.8 250) rotate(6)" stroke-width="2.1"/>
-        <ellipse cx="0" cy="0" rx="5.4" ry="8.8" transform="translate(98.5 270) rotate(-7)"/>
-        <rect x="-2" y="-7.4" width="4" height="14.8" rx="2" transform="translate(100.4 290) rotate(5)" stroke-width="2.1"/>
+  <!-- ── Shared SVG ornaments ─────────────────────────────────── -->
+  <svg class="svg-defs" aria-hidden="true" focusable="false" width="0" height="0">
+    <symbol id="orn-tentacle" viewBox="0 0 640 48">
+      <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M0 24h176c14 0 20-12 36-12 14 0 22 8 20 18-2 10-14 12-20 6"/>
+        <path d="M640 24H464c-14 0-20-12-36-12-14 0-22 8-20 18 2 10 14 12 20 6"/>
+        <path d="M242 24h58" stroke-dasharray="2 6"/>
+        <path d="M340 24h58" stroke-dasharray="2 6"/>
       </g>
-
-      <!-- monocle body — positioned and rotated around its hang point by the physics script -->
-      <g id="monocleBody">
-      <!-- jump rings + soldered lug -->
-      <circle cx="100" cy="302" r="5.4" fill="none" stroke="currentColor" stroke-width="2.4"/>
-      <circle cx="100" cy="313" r="4.2" fill="none" stroke="currentColor" stroke-width="2.2"/>
-      <path d="M92.5 334c0-12 3-16 7.5-16s7.5 4 7.5 16z" fill="currentColor"/>
-      <circle cx="100" cy="325.5" r="2.4" fill="var(--mono-cut)"/>
-
-      <!-- knurled outer edge -->
-      <circle cx="100" cy="402" r="71.5" fill="none" stroke="currentColor" stroke-width="4.5" stroke-dasharray="2 4.4" opacity=".85"/>
-      <!-- solid rim band -->
-      <circle cx="100" cy="402" r="64.5" fill="none" stroke="currentColor" stroke-width="11"/>
-      <!-- bevel lines -->
-      <circle cx="100" cy="402" r="63.5" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".55"/>
-      <circle cx="100" cy="402" r="60.5" fill="none" stroke="currentColor" stroke-width="1" opacity=".35"/>
-      <!-- polished glints on rim -->
-      <path d="M36.6 378.9A67.5 67.5 0 0 1 71.5 340.8" fill="none" stroke="var(--mono-cut)" stroke-width="2.4" stroke-linecap="round" opacity=".85"/>
-      <path d="M128.5 463.2A67.5 67.5 0 0 0 151.7 445.4" fill="none" stroke="var(--mono-cut)" stroke-width="1.8" stroke-linecap="round" opacity=".45"/>
-      <!-- rim screws -->
-      <g stroke="currentColor" stroke-width="1.4">
-        <g transform="translate(145.6 447.6)"><circle r="3.1" fill="var(--mono-cut)"/><line x1="-1.8" y1="0" x2="1.8" y2="0" transform="rotate(45)" stroke-width="1"/></g>
-        <g transform="translate(54.4 447.6)"><circle r="3.1" fill="var(--mono-cut)"/><line x1="-1.8" y1="0" x2="1.8" y2="0" transform="rotate(-20)" stroke-width="1"/></g>
-        <g transform="translate(54.4 356.4)"><circle r="3.1" fill="var(--mono-cut)"/><line x1="-1.8" y1="0" x2="1.8" y2="0" transform="rotate(70)" stroke-width="1"/></g>
-        <g transform="translate(145.6 356.4)"><circle r="3.1" fill="var(--mono-cut)"/><line x1="-1.8" y1="0" x2="1.8" y2="0" transform="rotate(10)" stroke-width="1"/></g>
-      </g>
-
-      <!-- lens -->
-      <circle cx="100" cy="402" r="59.5" fill="url(#monocleLensGrad)"/>
-      <g clip-path="url(#monocleLensClip)">
-        <rect x="40" y="342" width="120" height="120" fill="url(#monocleDots)" opacity=".2"/>
-        <g class="monocle-glare">
-          <rect x="56" y="320" width="20" height="190" fill="var(--mono-glint)" opacity=".28" transform="rotate(27 100 402)"/>
-          <rect x="82" y="320" width="7" height="190" fill="var(--mono-glint)" opacity=".22" transform="rotate(27 100 402)"/>
-        </g>
-        <!-- curved reflections -->
-        <path d="M56 380a46 46 0 0 1 37-28" fill="none" stroke="var(--mono-glint)" stroke-width="3.2" stroke-linecap="round" opacity=".6"/>
-        <path d="M62 391a38 38 0 0 1 9-15" fill="none" stroke="var(--mono-glint)" stroke-width="1.6" stroke-linecap="round" opacity=".45"/>
-        <!-- etched reticle -->
-        <g fill="none" stroke="currentColor" opacity=".3">
-          <path d="M100 389l13 13-13 13-13-13z" stroke-width="1.2"/>
-          <path d="M100 378v7M100 419v7M76 402h7M117 402h7" stroke-width="1.1"/>
-        </g>
-        <circle cx="100" cy="402" r="2" fill="currentColor" opacity=".35"/>
-        <!-- inner shadow -->
-        <path d="M124 447a49 49 0 0 0 22-33" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" opacity=".22"/>
-        <!-- sparkles -->
-        <path d="M78 358l2.4 7.6L88 368l-7.6 2.4L78 378l-2.4-7.6L68 368l7.6-2.4z" fill="var(--mono-glint)" opacity=".9"/>
-        <path d="M124 375.5l1.6 4.9 4.9 1.6-4.9 1.6-1.6 4.9-1.6-4.9-4.9-1.6 4.9-1.6z" fill="var(--mono-glint)" opacity=".55"/>
-      </g>
-      </g>
-    </svg>
-  </div>
-
-
-  <!-- ── Original animated background: dust + 3D fog room ── -->
-<script src="assets/vendor/three.global.js"></script>
-<script>
-/* background dust — decorative only, guarded */
-(function(){try{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;if(document.documentElement.classList.contains('low-power'))return;var cv=document.getElementById('chessCanvas'),cx=cv.getContext('2d');
-var scale=.85,gap=55;
-function rs(){scale=innerWidth<700?.7:.85;gap=innerWidth<700?80:55;cv.width=Math.max(1,Math.round(innerWidth*scale));cv.height=Math.max(1,Math.round(innerHeight*scale));}
-rs();var rT;addEventListener('resize',function(){clearTimeout(rT);rT=setTimeout(rs,200)});
-var P=['♔','♕','♖','♗','♘','♙'],ps=[];for(var i=0;i<(innerWidth<700?12:22);i++)ps.push({x:Math.random()*cv.width,y:Math.random()*cv.height,vx:(Math.random()-.5)*.35,vy:(Math.random()-.5)*.35,s:(16+Math.random()*44)/scale,a:.05+Math.random()*.14,r:Math.random()*360,rv:(Math.random()-.5)*.3,t:BPpick()});
-function BPpick(){return P[Math.floor(Math.random()*P.length)]}var vis=true,focus=true,last=0;document.addEventListener('visibilitychange',function(){vis=!document.hidden});addEventListener('blur',function(){focus=false});addEventListener('focus',function(){focus=true;last=0});
-(function loop(t){requestAnimationFrame(loop);if(!vis||!focus||!t||t-last<gap)return;last=t;cx.clearRect(0,0,cv.width,cv.height);cx.fillStyle='#8a8a8a';cx.textAlign='center';cx.textBaseline='middle';for(var k=0;k<ps.length;k++){var p=ps[k];p.x+=p.vx;p.y+=p.vy;p.r+=p.rv;if(p.x<-60)p.x=cv.width+60;if(p.x>cv.width+60)p.x=-60;if(p.y<-60)p.y=cv.height+60;if(p.y>cv.height+60)p.y=-60;cx.save();cx.translate(p.x,p.y);cx.rotate(p.r*Math.PI/180);cx.globalAlpha=p.a;cx.font=p.s+'px serif';cx.fillText(p.t,0,0);cx.restore()}})();
-}catch(e){}})();
-</script>
-
-<!-- ── Moving crows overlay — ink silhouettes, blurred near wings, feathers and red embers ── -->
-<script>
-(function(){
-"use strict";
-const canvas = document.getElementById('crowCanvas');
-if(!canvas) return;
-const cx = canvas.getContext('2d');
-if(!cx){ canvas.style.display='none'; return; }
-
-const rm = matchMedia('(prefers-reduced-motion: reduce)');
-const lowPower = document.documentElement.classList.contains('low-power') ||
-  !!(navigator.connection && navigator.connection.saveData) ||
-  (navigator.hardwareConcurrency || 8) <= 4 || innerWidth < 700;
-const FRAMES = lowPower ? 12 : 20;
-
-let VW = Math.max(1, innerWidth), VH = Math.max(1, innerHeight), DPR = 1;
-function resize(){
-  VW = Math.max(1, innerWidth);
-  VH = Math.max(1, innerHeight);
-  DPR = lowPower ? 0.75 : Math.min(window.devicePixelRatio || 1, VW > 1500 ? 1 : 1.5);
-  canvas.width = Math.round(VW * DPR);
-  canvas.height = Math.round(VH * DPR);
-}
-
-/* ── silhouette geometry (unit coords: crow faces +X, wings along -Y) ── */
-function wingShape(c, L, flex){
-  const f = flex || 0;
-  c.beginPath();
-  c.moveTo(0.14, 0.04);
-  c.bezierCurveTo(0.17, -L*0.34, 0.12 + f*0.06, -L*0.76, 0.02 + f*0.10, -L);
-  const fingers = 5;
-  for(let i=0;i<fingers;i++){
-    const t = i / fingers;
-    const y0 = -L * (0.985 - t * 0.66);
-    const y1 = -L * (0.915 - t * 0.66);
-    const bx = -0.02 - t * 0.13;
-    const tx = bx - 0.13 - t * 0.08 + f * 0.03;
-    const ty = y1 + f * L * (0.05 + t * 0.03);
-    c.quadraticCurveTo(bx - 0.07, y0 + f*L*0.03, tx, ty);
-    c.quadraticCurveTo(bx - 0.02, ty + L*0.055, bx + 0.045, ty + L*0.035);
-  }
-  c.quadraticCurveTo(-0.30, -L*0.24, -0.21, -L*0.05);
-  c.quadraticCurveTo(-0.19, 0.02, -0.16, 0.06);
-  c.closePath();
-  c.fill();
-}
-
-function drawWing(c, span, phase, alpha, rootX, rootY){
-  const L = 0.98 * span;
-  const lift = Math.sin(phase);
-  const flex = Math.sin(phase - 0.85);
-  const ang = 0.50 + lift * 1.42 + flex * 0.16;
-  const foreshorten = 0.96 - 0.34 * Math.abs(Math.cos(phase));
-  c.save();
-  c.translate(rootX === undefined ? 0.04 : rootX, rootY === undefined ? -0.07 : rootY);
-  c.rotate(ang);
-  c.scale(1, foreshorten);
-  const prev = c.globalAlpha;
-  c.globalAlpha = prev * alpha;
-  wingShape(c, L, flex);
-  c.globalAlpha = prev;
-  c.restore();
-}
-
-function drawCrow(c, s, phase, color){
-  c.save();
-  c.scale(s, s);
-  c.fillStyle = color;
-
-  /* body motion synced to the wingbeat */
-  const bodyBob = Math.sin(phase + 0.5) * 0.055;
-  const bodyPitch = Math.sin(phase - 0.2) * 0.10;
-  const stretch = 1 + Math.sin(phase + 0.9) * 0.05;
-  const chest = Math.sin(phase - 0.4) * 0.035;
-  const shoulderX = 0.04;
-  const shoulderY = -0.07 + bodyBob;
-
-  /* far wing — behind everything, offset phase */
-  drawWing(c, 0.90, phase + 2.2, 0.62, shoulderX + 0.03, shoulderY - 0.02);
-
-  c.save();
-  c.translate(0, bodyBob);
-  c.rotate(bodyPitch);
-
-  /* tail — fans and wags with the stroke */
-  const tailWag = Math.sin(phase + 1.1) * 0.26;
-  const tailSpread = 0.86 + 0.22 * Math.sin(phase + 0.6);
-  c.save();
-  c.translate(-0.38, 0.02);
-  c.rotate(tailWag);
-  c.beginPath();
-  c.moveTo(-0.02, -0.10);
-  c.lineTo(-0.40, -0.20 * tailSpread - 0.02);
-  c.lineTo(-0.56, -0.04 * tailSpread);
-  c.lineTo(-0.53, 0.10 * tailSpread);
-  c.lineTo(-0.40, 0.19 * tailSpread);
-  c.lineTo(-0.02, 0.10);
-  c.closePath();
-  c.fill();
-  c.restore();
-
-  /* body — stretches and ripples */
-  c.save();
-  c.scale(stretch, 1);
-  c.beginPath();
-  c.moveTo(0.38, -0.05);
-  c.bezierCurveTo(0.30, -0.17 - chest, -0.10, -0.19 - chest*0.6, -0.46, -0.09);
-  c.bezierCurveTo(-0.56, -0.05, -0.56, 0.07, -0.44, 0.11);
-  c.bezierCurveTo(-0.10, 0.21 + chest, 0.28, 0.14 + chest*0.5, 0.40, 0.03);
-  c.closePath();
-  c.fill();
-  c.restore();
-
-  /* head + neck — bobs against the body, beak caws */
-  const headBobY = Math.sin(phase - 0.9) * 0.045;
-  const headBobX = Math.cos(phase - 0.9) * 0.025;
-  const headPitch = Math.sin(phase + 0.2) * 0.14;
-  c.save();
-  c.translate(0.42 + headBobX, -0.03 + headBobY);
-  c.rotate(headPitch);
-  c.beginPath();
-  c.moveTo(-0.10, -0.09);
-  c.quadraticCurveTo(-0.22, 0.0, -0.10, 0.09);
-  c.closePath(); c.fill();
-  c.beginPath(); c.arc(0.02, 0, 0.115, 0, Math.PI * 2); c.fill();
-  const beakGap = 0.02 + 0.025 * (0.5 + 0.5 * Math.sin(phase + 0.7));
-  c.beginPath();
-  c.moveTo(0.08, -0.055);
-  c.lineTo(0.40, -0.01);
-  c.lineTo(0.09, 0.005);
-  c.closePath(); c.fill();
-  c.beginPath();
-  c.moveTo(0.08, 0.015);
-  c.lineTo(0.38, 0.015 + beakGap);
-  c.lineTo(0.09, 0.055);
-  c.closePath(); c.fill();
-  c.restore();
-
-  c.restore();
-
-  /* near wing */
-  drawWing(c, 1.0, phase, 1, shoulderX, shoulderY);
-
-  c.restore();
-}
-
-/* ── cached sprites per theme ── */
-const caches = {};
-
-function buildCrowFrames(dark){
-  const color = dark ? '#d8d8d8' : '#0b0b0b';
-  const SIZE = lowPower ? 160 : 288;
-  const arr = [];
-  for(let i=0;i<FRAMES;i++){
-    const cv = document.createElement('canvas');
-    cv.width = cv.height = SIZE;
-    const c = cv.getContext('2d');
-    c.translate(SIZE/2, SIZE/2);
-    drawCrow(c, SIZE / 2.55, (i / FRAMES) * Math.PI * 2, color);
-    arr.push(cv);
-  }
-  return arr;
-}
-
-function buildWingSprite(dark){
-  const color = dark ? '#cfcfcf' : '#0a0a0a';
-  const SIZE = lowPower ? 420 : 760;
-  const crisp = document.createElement('canvas');
-  crisp.width = crisp.height = SIZE;
-  const c = crisp.getContext('2d');
-  c.fillStyle = color;
-  c.translate(SIZE * 0.66, SIZE * 0.72);
-  c.scale(SIZE / 3.7, SIZE / 3.7);
-  wingShape(c, 2.35, 0);
-  const out = document.createElement('canvas');
-  out.width = out.height = SIZE;
-  const o = out.getContext('2d');
-  const blurPx = lowPower ? 4 : (dark ? 7 : 9);
-  if(typeof o.filter === 'string'){
-    o.filter = 'blur(' + blurPx + 'px)';
-    o.drawImage(crisp, 0, 0);
-  } else {
-    o.globalAlpha = 0.26;
-    for(let i=0;i<8;i++){
-      const a = i * Math.PI / 4;
-      o.drawImage(crisp, Math.cos(a) * blurPx * 0.6, Math.sin(a) * blurPx * 0.6);
-    }
-    o.globalAlpha = 1;
-    o.drawImage(crisp, 0, 0);
-  }
-  return out;
-}
-
-let themeKey = null, frames = null, wingSprite = null, pal = null;
-function ensureTheme(){
-  const dark = document.documentElement.dataset.theme === 'dark';
-  const key = dark ? 'dark' : 'light';
-  if(themeKey === key && frames) return;
-  themeKey = key;
-  if(!caches[key]) caches[key] = { frames: buildCrowFrames(dark), wing: buildWingSprite(dark) };
-  frames = caches[key].frames;
-  wingSprite = caches[key].wing;
-  pal = dark ? {
-    dark: true,
-    birdAlpha: 0.52,
-    wingAlpha: 0.26,
-    featherColor: '#d6d6d6',
-    featherAlpha: 0.38,
-    ember: '255, 96, 78',
-    emberAlpha: 0.62
-  } : {
-    dark: false,
-    birdAlpha: 0.96,
-    wingAlpha: 0.68,
-    featherColor: '#0c0c0c',
-    featherAlpha: 0.72,
-    ember: '205, 34, 26',
-    emberAlpha: 0.86
-  };
-}
-
-/* soft red ember glow sprite */
-const glowCv = (function(){
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = 64;
-  const c = cv.getContext('2d');
-  const g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
-  g.addColorStop(0, 'rgba(255,110,92,.95)');
-  g.addColorStop(.35, 'rgba(255,72,56,.55)');
-  g.addColorStop(1, 'rgba(255,60,45,0)');
-  c.fillStyle = g;
-  c.fillRect(0, 0, 64, 64);
-  return cv;
-})();
-
-function rand(a, b){ return a + Math.random() * (b - a); }
-
-/* ── scene entities ── */
-const birds = [];
-const feathers = [];
-const embers = [];
-const nearWings = [
-  { cx: -0.01, cy: 0.88, size: 1.32, rot: -0.28, sway: 0.18, speed: 0.10, phase: 0.0, flip: 1, a: 1.0, dx: 0.035, dy: 0.025 },
-  { cx: 1.00, cy: 0.30, size: 1.28, rot: -1.05, sway: 0.18, speed: 0.08, phase: 2.2, flip: -1, a: 0.88, dx: 0.030, dy: 0.020 },
-  { cx: 0.78, cy: 1.08, size: 0.92, rot: 2.50, sway: 0.15, speed: 0.06, phase: 4.0, flip: 1, a: 0.55, dx: 0.025, dy: 0.020 }
-];
-
-function seedScene(){
-  birds.length = 0;
-  feathers.length = 0;
-  embers.length = 0;
-
-  const count = lowPower ? 16 : Math.max(22, Math.min(44, Math.round(VW * VH / 38000)));
-  for(let i=0;i<count;i++){
-    const depth = Math.random();
-    const left = Math.random() < 0.72;
-    const speed = (44 + depth * 165) * rand(0.85, 1.15);
-    birds.push({
-      x: rand(-80, VW + 80),
-      y: rand(-40, VH + 40),
-      vx: (left ? -1 : 1) * speed,
-      vy: speed * rand(-0.32, 0.32) * 0.42,
-      depth,
-      size: 16 + depth * depth * 104 + rand(-4, 12),
-      alpha: rand(0.72, 1) * (1 - depth * 0.18),
-      flapRate: rand(5.2, 8.8) * (0.9 + (1 - depth) * 0.25),
-      flap: Math.random() * Math.PI * 2,
-      glideSpeed: rand(0.35, 0.9),
-      glideOff: Math.random() * Math.PI * 2,
-      bob: rand(6, 16),
-      bobSpeed: rand(0.6, 1.4),
-      bobOff: Math.random() * Math.PI * 2
-    });
-  }
-
-  const fCount = lowPower ? 3 : 8;
-  for(let i=0;i<fCount;i++){
-    feathers.push({
-      x: rand(0, VW), y: rand(0, VH),
-      vx: rand(-26, -8), vy: rand(-4, 16),
-      size: rand(14, 34),
-      rot: Math.random() * Math.PI * 2,
-      spin: rand(-0.9, 0.9),
-      tumble: rand(0.5, 1.6),
-      phase: Math.random() * Math.PI * 2,
-      alpha: rand(0.3, 0.85),
-      pale: Math.random() < 0.12
-    });
-  }
-
-  const eCount = lowPower ? 16 : 46;
-  for(let i=0;i<eCount;i++){
-    let x = Math.random() * VW, y = Math.random() * VH;
-    if(Math.random() < 0.55){
-      if(Math.random() < 0.5) y = Math.random() < 0.5 ? rand(0, VH * 0.35) : rand(VH * 0.65, VH);
-      else x = Math.random() < 0.5 ? rand(0, VW * 0.28) : rand(VW * 0.72, VW);
-    }
-    embers.push({
-      x, y,
-      vx: rand(-16, -3), vy: rand(-10, 8),
-      r: rand(0.7, 2.1),
-      big: Math.random() < 0.18,
-      alpha: rand(0.35, 0.95),
-      phase: Math.random() * Math.PI * 2,
-      flicker: rand(1.2, 3.4)
-    });
-  }
-}
-
-/* ── pointer parallax ── */
-let mx = 0, my = 0, tmx = 0, tmy = 0;
-addEventListener('mousemove', e => {
-  tmx = (e.clientX / VW - 0.5) * 2;
-  tmy = (e.clientY / VH - 0.5) * 2;
-}, { passive: true });
-
-/* ── updates ── */
-function updateBirds(dt, t){
-  const margin = 140;
-  for(let i=0;i<birds.length;i++){
-    const b = birds[i];
-    /* wingbeat accelerates and eases for a gliding, pulsing rhythm */
-    b.flap += dt * b.flapRate * (0.72 + 0.5 * (0.5 + 0.5 * Math.sin(t * b.glideSpeed + b.glideOff)));
-    b.x += b.vx * dt;
-    b.y += (b.vy + Math.sin(t * b.bobSpeed + b.bobOff) * b.bob * 0.35 + Math.sin(b.flap) * b.size * 0.06) * dt;
-    if(b.vx < 0 && b.x < -margin){ b.x = VW + margin; b.y = rand(-40, VH + 40); }
-    if(b.vx > 0 && b.x > VW + margin){ b.x = -margin; b.y = rand(-40, VH + 40); }
-    if(b.y < -margin - 80) b.y = VH + margin;
-    if(b.y > VH + margin + 80) b.y = -margin;
-  }
-}
-
-function updateFeathers(dt){
-  for(let i=0;i<feathers.length;i++){
-    const f = feathers[i];
-    f.x += f.vx * dt;
-    f.y += f.vy * dt;
-    f.rot += f.spin * dt;
-    if(f.x < -60){ f.x = VW + 60; f.y = rand(0, VH); }
-    if(f.y > VH + 60) f.y = -60;
-    if(f.y < -60) f.y = VH + 60;
-  }
-}
-
-function updateEmbers(dt){
-  for(let i=0;i<embers.length;i++){
-    const e = embers[i];
-    e.x += e.vx * dt;
-    e.y += e.vy * dt;
-    if(e.x < -20){ e.x = VW + 20; e.y = rand(0, VH); }
-    if(e.x > VW + 20) e.x = -20;
-    if(e.y < -20) e.y = VH + 20;
-    if(e.y > VH + 20) e.y = -20;
-  }
-}
-
-/* ── drawing ── */
-function drawBirds(t){
-  for(let i=0;i<birds.length;i++){
-    const b = birds[i];
-    const phase = ((b.flap / (Math.PI * 2)) % 1 + 1) % 1;
-    const fi = Math.floor(phase * FRAMES) % FRAMES;
-    const beat = Math.sin(b.flap);
-    const stretchX = 1 + 0.05 * Math.sin(b.flap + 0.9);
-    const stretchY = 1 - 0.04 * Math.sin(b.flap + 0.9);
-    const size = b.size * (1 + 0.05 * beat + 0.03 * Math.sin(t * 1.7 + b.bobOff));
-    cx.save();
-    cx.translate(
-      b.x + mx * (6 + b.depth * 14),
-      b.y + my * (4 + b.depth * 10) + beat * b.size * 0.03
-    );
-    const tilt = Math.sin(t * 0.9 + b.bobOff) * 0.10 + Math.sin(b.flap + 0.4) * 0.07;
-    if(b.vx < 0){
-      cx.rotate(Math.atan2(-b.vy, -b.vx) + tilt);
-      cx.scale(-stretchX, stretchY);
-    } else {
-      cx.rotate(Math.atan2(b.vy, b.vx) + tilt);
-      cx.scale(stretchX, stretchY);
-    }
-    cx.globalAlpha = pal.birdAlpha * b.alpha;
-    cx.drawImage(frames[fi], -size/2, -size/2, size, size);
-    cx.restore();
-  }
-}
-
-function drawWingLayer(t){
-  const base = Math.max(VW, VH) * 0.55;
-  for(let i=0;i<nearWings.length;i++){
-    const w = nearWings[i];
-    const size = w.size * base;
-    const sx = Math.sin(t * w.speed + w.phase) * VW * w.dx;
-    const sy = Math.cos(t * w.speed * 0.8 + w.phase) * VH * w.dy;
-    const rot = w.rot + Math.sin(t * w.speed * 1.3 + w.phase) * w.sway;
-    cx.save();
-    cx.translate(w.cx * VW + sx + mx * 10, w.cy * VH + sy + my * 8);
-    cx.rotate(rot);
-    cx.scale(w.flip, 1);
-    cx.globalAlpha = pal.wingAlpha * w.a;
-    cx.drawImage(wingSprite, -size/2, -size/2, size, size);
-    cx.restore();
-  }
-}
-
-function drawFeather(f, t){
-  const wob = Math.sin(t * f.tumble + f.phase);
-  cx.save();
-  cx.translate(f.x + mx * 8, f.y + my * 6 + wob * 8);
-  cx.rotate(f.rot + wob * 0.4);
-  cx.scale(1, Math.cos(t * f.tumble * 0.7 + f.phase) * 0.55 + 0.65);
-  cx.globalAlpha = (f.pale ? (pal.dark ? 0.42 : 0.7) : pal.featherAlpha) * f.alpha;
-  cx.fillStyle = f.pale ? (pal.dark ? '#ededed' : '#1a1a1a') : pal.featherColor;
-  const s = f.size;
-  cx.beginPath();
-  cx.moveTo(-s * 0.55, 0);
-  cx.bezierCurveTo(-s * 0.2, -s * 0.24, s * 0.26, -s * 0.2, s * 0.55, 0);
-  cx.bezierCurveTo(s * 0.26, s * 0.18, -s * 0.2, s * 0.24, -s * 0.55, 0);
-  cx.closePath();
-  cx.fill();
-  cx.restore();
-}
-
-function drawEmbers(t){
-  for(let i=0;i<embers.length;i++){
-    const e = embers[i];
-    const flick = 0.55 + 0.45 * Math.sin(t * e.flicker + e.phase);
-    const a = pal.emberAlpha * e.alpha * flick;
-    const x = e.x + mx * 12, y = e.y + my * 9;
-    if(e.big){
-      const s = e.r * 11;
-      cx.globalAlpha = a * 0.7;
-      cx.drawImage(glowCv, x - s/2, y - s/2, s, s);
-    } else {
-      cx.globalAlpha = a;
-      cx.fillStyle = 'rgb(' + pal.ember + ')';
-      cx.beginPath();
-      cx.arc(x, y, e.r, 0, Math.PI * 2);
-      cx.fill();
-    }
-  }
-  cx.globalAlpha = 1;
-}
-
-function render(t, dt){
-  cx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  cx.clearRect(0, 0, VW, VH);
-  if(!frames) return;
-  mx += (tmx - mx) * 0.08;
-  my += (tmy - my) * 0.08;
-  if(dt){
-    updateBirds(dt, t);
-    updateFeathers(dt);
-    updateEmbers(dt);
-  }
-  drawBirds(t);
-  drawWingLayer(t);
-  for(let i=0;i<feathers.length;i++) drawFeather(feathers[i], t);
-  drawEmbers(t);
-}
-
-/* ── animation loop ── */
-let running = false, last = 0;
-function loop(now){
-  if(!running) return;
-  requestAnimationFrame(loop);
-  if(document.hidden){ last = 0; return; }
-  if(!last) last = now;
-  if(now - last < (lowPower ? 50 : 32)) return;
-  const dt = Math.min((now - last) / 1000, 0.06);
-  last = now;
-  render(now / 1000, dt);
-}
-
-function bootCrows(){
-  ensureTheme();
-  seedScene();
-  if(rm.matches){
-    render(0, 0);
-    return;
-  }
-  running = true;
-  requestAnimationFrame(loop);
-}
-
-let resizeT = 0;
-addEventListener('resize', () => {
-  clearTimeout(resizeT);
-  resizeT = setTimeout(() => {
-    const oldW = VW, oldH = VH;
-    resize();
-    const sx = VW / oldW, sy = VH / oldH;
-    for(let i=0;i<birds.length;i++){ birds[i].x *= sx; birds[i].y *= sy; }
-    for(let i=0;i<feathers.length;i++){ feathers[i].x *= sx; feathers[i].y *= sy; }
-    for(let i=0;i<embers.length;i++){ embers[i].x *= sx; embers[i].y *= sy; }
-    render(performance.now() / 1000, 0);
-  }, 180);
-});
-
-new MutationObserver(() => {
-  ensureTheme();
-  if(rm.matches) render(0, 0);
-}).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-
-resize();
-bootCrows();
-})();
-</script>
-
-<!-- ── Monocle physics — chain pendulum: 2D bob (left / right / up), flexible links, body sway ── -->
-<script>
-(function(){
-"use strict";
-const el = document.querySelector('.monocle');
-if(!el) return;
-if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-const svg = el.querySelector('svg');
-const chainG = el.querySelector('#monocleChain');
-const bodyG = el.querySelector('#monocleBody');
-if(!svg || !chainG || !bodyG) return;
-const links = Array.from(chainG.children);
-const LINK_COUNT = links.length;
-
-/* geometry in SVG viewBox units (200 x 500) */
-const ANCHOR_X = 100, ANCHOR_Y = 17;
-const PIVOT_X = 100, PIVOT_Y = 302;       /* hang point on the monocle */
-const L = PIVOT_Y - ANCHOR_Y;              /* chain length (285) */
-const LENS_OFFSET = 100;                   /* pivot to lens centre */
-const COLLIDE_R = 73.5 + 34;               /* lens + rim + a little cursor aura */
-const G = 2000;                            /* gravity, svg units / s^2 */
-
-let active = false, scale = 1, originX = 0, originY = 0;
-
-/* chain end (monocle hang point) relative to anchor — full 2D rope particle */
-let bx = 0, by = L, bvx = 0, bvy = 0;
-let beta = 0, betaV = 0;                   /* monocle body swing around its pivot */
-let prevBvx = 0;
-
-let lastScrollY = window.scrollY, scrollDelta = 0;
-let mx = 0, my = 0, pmx = 0, pmy = 0, vx = 0, vy = 0, ptrOn = false, lastPtrT = 0;
-
-function measure(){
-  const r = svg.getBoundingClientRect();
-  active = r.width > 4 && getComputedStyle(el).display !== 'none';
-  if(!active) return;
-  scale = r.width / 200;                  /* CSS px per SVG unit */
-  originX = r.left;
-  originY = r.top;
-}
-addEventListener('resize', measure);
-
-addEventListener('scroll', () => {
-  const y = window.scrollY;
-  scrollDelta += y - lastScrollY;
-  lastScrollY = y;
-}, { passive: true });
-
-addEventListener('pointermove', e => {
-  const now = performance.now();
-  if(ptrOn && now > lastPtrT){
-    const dt = Math.max(1, now - lastPtrT) / 1000;
-    vx = (e.clientX - pmx) / dt;
-    vy = (e.clientY - pmy) / dt;
-  }
-  pmx = mx = e.clientX;
-  pmy = my = e.clientY;
-  ptrOn = true;
-  lastPtrT = now;
-}, { passive: true });
-document.documentElement.addEventListener('pointerleave', () => {
-  ptrOn = false; vx = 0; vy = 0;
-});
-
-function setLink(i, x, y, ux, uy){
-  /* local +Y points down the link; align it with the chain tangent */
-  const deg = Math.atan2(-ux, uy) * 180 / Math.PI + (i % 2 ? 7 : -7);
-  links[i].setAttribute('transform',
-    'translate(' + x.toFixed(2) + ' ' + y.toFixed(2) + ') rotate(' + deg.toFixed(2) + ')');
-}
-
-let last = 0;
-function step(now){
-  requestAnimationFrame(step);
-  if(!active){ scrollDelta = 0; return; }
-  if(document.hidden){ last = 0; return; }
-  if(!last) last = now;
-  const dt = Math.min((now - last) / 1000, 0.05);
-  last = now;
-  const t = now / 1000;
-
-  /* scroll momentum: sideways kick plus a slight upward jolt that slackens the chain */
-  if(scrollDelta !== 0){
-    const d = Math.max(-200, Math.min(200, scrollDelta));
-    bvx += d * 1.9;
-    bvy -= Math.abs(d) * 0.55;
-    scrollDelta = 0;
-  }
-
-  vx *= Math.exp(-6 * dt);
-  vy *= Math.exp(-6 * dt);
-
-  /* gravity + faint ambient breeze + air drag */
-  bvx += (Math.sin(t * 0.55) * 75 + Math.sin(t * 1.1 + 1.3) * 30) * dt;
-  bvy += G * dt;
-  const drag = Math.exp(-0.9 * dt);
-  bvx *= drag; bvy *= drag;
-
-  /* current pivot + lens centre in SVG coords */
-  const penX = ANCHOR_X + bx, penY = ANCHOR_Y + by;
-  const lensX = penX - LENS_OFFSET * Math.sin(beta);
-  const lensY = penY + LENS_OFFSET * Math.cos(beta);
-
-  /* pointer collision in SVG space — pushes the chain end in any direction */
-  let collTorque = 0;
-  if(ptrOn && scale > 0){
-    const msx = (mx - originX) / scale;
-    const msy = (my - originY) / scale;
-    const dx = msx - lensX, dy = msy - lensY;
-    const dist = Math.hypot(dx, dy) || 0.001;
-    if(dist < COLLIDE_R){
-      const nx = dx / dist, ny = dy / dist;
-      const force = 1 - dist / COLLIDE_R;
-      const pvx = Math.max(-1800, Math.min(1800, vx)) / scale;
-      const pvy = Math.max(-1800, Math.min(1800, vy)) / scale;
-      /* repulsion away from pointer (left, right, and up) */
-      bvx += -nx * force * 2300 * dt;
-      bvy += -ny * force * 2300 * dt;
-      bx += -nx * force * 55 * dt;
-      by += -ny * force * 55 * dt;
-      /* transfer pointer momentum */
-      bvx += pvx * force * 0.10;
-      bvy += pvy * force * 0.10;
-      /* torque on the monocle body around its hang point */
-      const rx = lensX - penX, ry = lensY - penY;
-      const fx = -nx * force * 1800, fy = -ny * force * 1800;
-      collTorque = (rx * fy - ry * fx) / (LENS_OFFSET * LENS_OFFSET);
-    }
-  }
-
-  /* rope constraint: can go slack, never stretches past L */
-  bx += bvx * dt;
-  by += bvy * dt;
-  const d = Math.hypot(bx, by) || 0.001;
-  if(d > L){
-    const ux = bx / d, uy = by / d;
-    bx = ux * L; by = uy * L;
-    const rad = bvx * ux + bvy * uy;
-    if(rad > 0){ bvx -= rad * ux; bvy -= rad * uy; }
-  }
-
-  /* monocle body dangles and swings on the end of the chain */
-  const ax = Math.max(-4000, Math.min(4000, (bvx - prevBvx) / Math.max(dt, 0.001)));
-  prevBvx = bvx;
-  betaV += (-16 * Math.sin(beta) - 2.3 * betaV - (ax / LENS_OFFSET) * 0.55 * Math.cos(beta) + collTorque) * dt;
-  beta += betaV * dt;
-  if(beta > 0.9){ beta = 0.9; betaV *= -0.3; }
-  if(beta < -0.9){ beta = -0.9; betaV *= -0.3; }
-
-  /* place the monocle body at the chain end, rotated around its hang point */
-  bodyG.setAttribute('transform',
-    'translate(' + bx.toFixed(2) + ' ' + (by - L).toFixed(2) + ') rotate(' +
-    (beta * 180 / Math.PI).toFixed(2) + ' ' + PIVOT_X + ' ' + PIVOT_Y + ')');
-
-  /* drape the chain links along a sagging curve from anchor to pivot */
-  const px = ANCHOR_X + bx, py = ANCHOR_Y + by;
-  const dist = Math.hypot(bx, by) || 1;
-  const sag = Math.sqrt(Math.max(0, L * L - dist * dist)) * 0.32;
-  const bow = Math.max(-16, Math.min(16, -bvx * 0.03));
-  const cx = (ANCHOR_X + px) / 2 + bow;
-  const cy = (ANCHOR_Y + py) / 2 + sag;
-  const t0 = 0.055, t1 = 0.945;
-  for(let i = 0; i < LINK_COUNT; i++){
-    const u = t0 + (t1 - t0) * (LINK_COUNT === 1 ? 0.5 : i / (LINK_COUNT - 1));
-    const a = (1 - u) * (1 - u), b = 2 * (1 - u) * u, c = u * u;
-    const lx = a * ANCHOR_X + b * cx + c * px;
-    const ly = a * ANCHOR_Y + b * cy + c * py;
-    let tx = 2 * (1 - u) * (cx - ANCHOR_X) + 2 * u * (px - cx);
-    let ty = 2 * (1 - u) * (cy - ANCHOR_Y) + 2 * u * (py - cy);
-    const tl = Math.hypot(tx, ty) || 1;
-    setLink(i, lx, ly, tx / tl, ty / tl);
-  }
-}
-
-measure();
-requestAnimationFrame(step);
-})();
-</script>
-
-<script>
-(function(){
-"use strict";
-const canvas = document.getElementById('roomCanvas');
-if(!canvas) return;
-const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const saveData = !!(navigator.connection && navigator.connection.saveData);
-const cores = navigator.hardwareConcurrency || 8;
-/* Decorative scene only — skip it on reduced motion, data saver, or very weak hardware */
-if(reduceMotion || saveData || cores <= 2){
-  canvas.style.display='none';
-  var rt=document.getElementById('roomToggle'); if(rt) rt.style.display='none';
-  return;
-}
-function start(THREE){
-let paused = false;
-let sharp = false;
-
-/* ── fog toggle UI ─────────────────────────────────────────── */
-const tgl = document.getElementById('roomToggle');
-const tglLabel = document.getElementById('roomToggleLabel');
-if(tgl){ tgl.addEventListener('click', ()=>{
-  const isOff = document.body.dataset.roomOff==='1';
-  if(isOff){ document.body.dataset.roomOff=''; paused=false; canvas.style.opacity=''; if(tglLabel)tglLabel.textContent='FOG · SOFT'; }
-  else{
-    if(!sharp){ sharp=true; document.body.classList.add('room-sharp'); if(tglLabel)tglLabel.textContent='FOG · SHARP'; }
-    else{ document.body.dataset.roomOff='1'; paused=true; canvas.style.opacity='0.25'; if(tglLabel)tglLabel.textContent='FOG · OFF'; sharp=false; document.body.classList.remove('room-sharp'); }
-    if(document.body.dataset.roomOff!=='1' && sharp){ paused=false; }
-    if(document.body.dataset.roomOff!=='1'){ canvas.style.opacity=''; }
-  }
-});}
-
-const lowPower = (navigator.connection&&navigator.connection.saveData) || innerWidth<700 || (navigator.hardwareConcurrency||8)<=4;
-let renderer;
-try{
-  renderer = new THREE.WebGLRenderer({canvas, antialias:false, alpha:false, powerPreference:'low-power'});
-}catch(e){ canvas.style.display='none'; return; }
-function fogPixelRatio(){ return innerWidth<700 ? 0.38 : (innerWidth<1200 ? 0.32 : 0.28); }
-renderer.setPixelRatio(fogPixelRatio());
-renderer.shadowMap.enabled = false;
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.NoToneMapping;
-renderer.toneMappingExposure = 1;
-
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x050505);
-scene.fog = new THREE.Fog(0x050505, 8, 60);
-const camera = new THREE.PerspectiveCamera(58, innerWidth/innerHeight, 0.1, 240);
-
-/* ── monochrome kit ────────────────────────────────────────── */
-const C = {white:0xffffff, bone:0xdcdcdc, gray:0x8a8a8a, mid:0x4b4b4b, dark:0x1c1c1c, black:0x0a0a0a};
-const M = c => new THREE.MeshBasicMaterial({color:c, fog:true});
-const white=M(C.white), bone=M(C.bone), gray=M(C.gray), mid=M(C.mid), dark=M(C.dark), black=M(C.black);
-const edgeMat = new THREE.LineBasicMaterial({color:0x0a0a0a, transparent:true, opacity:.92, fog:true});
-
-/* reuse identical geometries instead of allocating one per mesh */
-const geoCache = new Map(), edgeCache = new Map();
-function box(w,h,d,mat,x=0,y=0,z=0,ry=0,rz=0){
-  const k='b'+w+'|'+h+'|'+d;
-  let g=geoCache.get(k);
-  if(!g){ g=new THREE.BoxGeometry(w,h,d); geoCache.set(k,g); }
-  const m = new THREE.Mesh(g, mat);
-  m.position.set(x,y,z); m.rotation.y=ry; m.rotation.z=rz;
-  return m;
-}
-function cyl(rt,rb,h,mat,x=0,y=0,z=0,seg=12,ry=0,rz=0){
-  const k='c'+rt+'|'+rb+'|'+h+'|'+seg;
-  let g=geoCache.get(k);
-  if(!g){ g=new THREE.CylinderGeometry(rt,rb,h,seg); geoCache.set(k,g); }
-  const m = new THREE.Mesh(g, mat);
-  m.position.set(x,y,z); m.rotation.y=ry; m.rotation.z=rz;
-  return m;
-}
-function edge(mesh, mat=edgeMat){
-  let g=edgeCache.get(mesh.geometry);
-  if(!g){ g=new THREE.EdgesGeometry(mesh.geometry, 28); edgeCache.set(mesh.geometry,g); }
-  const l = new THREE.LineSegments(g, mat);
-  l.position.copy(mesh.position); l.rotation.copy(mesh.rotation); l.scale.copy(mesh.scale);
-  l.frustumCulled = mesh.frustumCulled;
-  return l;
-}
-function addBox(parent,w,h,d,mat,x,y,z,ry=0,rz=0,withEdge=true){
-  const m = box(w,h,d,mat,x,y,z,ry,rz); parent.add(m);
-  if(withEdge) parent.add(edge(m));
-  return m;
-}
-function addMesh(parent,m,withEdge=true){ parent.add(m); if(withEdge) parent.add(edge(m)); return m; }
-
-/* ── the void floor + infinite grid ────────────────────────── */
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(240,240), new THREE.MeshBasicMaterial({color:0x131313, fog:true}));
-ground.rotation.x = -Math.PI/2;
-ground.position.y = -0.035;
-scene.add(ground);
-
-function makeGrid(center, line){
-  const g = new THREE.GridHelper(220, 110, center, line);
-  g.position.y = 0.005;
-  g.material.transparent = true;
-  g.material.opacity = .52;
-  g.material.depthWrite = false;
-  g.material.fog = true;
-  return g;
-}
-const gridVoid = makeGrid(0x666666, 0x333333);
-const gridPaper = makeGrid(0x252525, 0x6b6b6b);
-scene.add(gridVoid); scene.add(gridPaper);
-
-/* ── the infinite staircase ────────────────────────────────── */
-const stairs = new THREE.Group(); scene.add(stairs);
-const stepW = 5.4, stepH = 0.26, stepD = 0.66, stepCount = 48, baseZ = -8.4;
-const stairMat = M(0xf8f8f8), riserMat = M(0x777777), lipMat = M(0x121212), railMat = M(0x6a6a6a);
-const leftProfile = [], rightProfile = [];
-for(let i=0;i<stepCount;i++){
-  const top = (i+1)*stepH;
-  const z = baseZ - i*stepD;
-  const step = box(stepW, top, stepD, stairMat, 0, top/2, z);
-  stairs.add(step);
-  stairs.add(box(stepW+0.02, 0.036, 0.036, lipMat, 0, top-0.018, z+stepD/2-0.018));
-  stairs.add(box(stepW+0.01, stepH*0.90, 0.025, riserMat, 0, i*stepH+stepH*0.55, z+stepD/2+0.013));
-  leftProfile.push(new THREE.Vector3(-stepW/2, top, z+stepD/2));
-  leftProfile.push(new THREE.Vector3(-stepW/2, top, z-stepD/2));
-  rightProfile.push(new THREE.Vector3(stepW/2, top, z+stepD/2));
-  rightProfile.push(new THREE.Vector3(stepW/2, top, z-stepD/2));
-}
-stairs.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(leftProfile), edgeMat));
-stairs.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(rightProfile), edgeMat));
-
-const run = stepCount*stepD, rise = stepCount*stepH;
-const railLen = Math.hypot(run,rise), railAng = Math.atan2(rise,run);
-[-1,1].forEach(sign=>{
-  const x = sign*(stepW/2+0.30);
-  const rail = box(.085,.085,railLen,railMat,x,rise/2+1.0,baseZ-run/2);
-  rail.rotation.x = railAng;
-  stairs.add(rail);
-  for(let i=0;i<stepCount;i+=8){
-    const top=(i+1)*stepH, z=baseZ-i*stepD;
-    stairs.add(box(.07,.95,.07,lipMat,x,top+.47,z));
-  }
-});
-
-/* landing: where the silhouettes gather */
-const landing = box(10.0,.14,2.8,white,0,.07,baseZ+1.4);
-stairs.add(landing); stairs.add(edge(landing));
-stairs.add(box(10.0,.04,.04,lipMat,0,.145,baseZ+2.8));
-
-/* ── white silhouette cut-outs ─────────────────────────────── */
-function figureTexture(){
-  const cv = document.createElement('canvas'); cv.width=128; cv.height=256;
-  const x = cv.getContext('2d');
-  function shape(ctx){
-    ctx.beginPath(); ctx.arc(64,30,16,0,Math.PI*2); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(50,44); ctx.lineTo(78,44); ctx.lineTo(86,116); ctx.lineTo(42,116); ctx.closePath(); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(50,50); ctx.lineTo(34,112); ctx.lineTo(42,116); ctx.lineTo(56,64); ctx.closePath(); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(78,50); ctx.lineTo(94,112); ctx.lineTo(86,116); ctx.lineTo(72,64); ctx.closePath(); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(43,110); ctx.lineTo(60,110); ctx.lineTo(58,244); ctx.lineTo(43,244); ctx.closePath(); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(68,110); ctx.lineTo(85,110); ctx.lineTo(85,244); ctx.lineTo(70,244); ctx.closePath(); ctx.fill();
-    ctx.fillRect(38,242,25,9); ctx.fillRect(65,242,25,9);
-  }
-  x.fillStyle = '#0a0a0a';
-  [[-4,0],[4,0],[0,-4],[0,4],[-3,-3],[3,-3],[-3,3],[3,3]].forEach(([dx,dy])=>{
-    x.save(); x.translate(dx,dy); shape(x); x.restore();
-  });
-  x.fillStyle = '#ffffff';
-  shape(x);
-  const t = new THREE.CanvasTexture(cv);
-  t.minFilter = THREE.NearestFilter; t.magFilter = THREE.NearestFilter;
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-const figTex = figureTexture();
-const figGeo = new THREE.PlaneGeometry(1.0,2.0);
-const figMat = new THREE.MeshBasicMaterial({map:figTex, transparent:true, alphaTest:.24, side:THREE.DoubleSide, depthWrite:true, fog:true});
-const crowd = [];
-function addFigure(parent,x,z,s=1,baseY=0,rot=Math.PI){
-  const m = new THREE.Mesh(figGeo, figMat);
-  m.position.set(x, baseY + s, z);
-  m.scale.setScalar(s);
-  m.rotation.y = rot;
-  parent.add(m); crowd.push(m);
-  return m;
-}
-
-/* a loose crowd, backs to us, all facing the stairs */
-[
-  [-4.7,-5.8,1.02],[-3.4,-6.7,1.08],[-2.1,-6.0,.92],[-0.9,-7.1,1.06],
-  [0.4,-6.0,1.0],[1.7,-6.9,.96],[3.0,-5.9,1.06],[4.4,-6.6,.9],
-  [-1.4,-5.3,.62],[2.3,-5.2,.6],
-  [-7.6,-5.2,1.15],[7.7,-5.4,1.1],[-9.4,-4.4,.98],[9.5,-4.6,.94]
-].forEach(([x,z,s])=>addFigure(stairs,x,z,s,.14,Math.PI));
-
-/* climbers already on the stair, facing the fog */
-[[0,9,.72],[-1.3,17,.66],[1.4,26,.62],[0,37,.56],[0.9,40,.5]].forEach(([x,i,s])=>{
-  const top=(i+1)*stepH;
-  addFigure(stairs,x,baseZ-i*stepD+stepD/2,s,top,Math.PI);
-});
-
-/* foreground watchers at the edge of the light */
-[[-5.8,-3.2,1.45],[5.8,-3.4,1.45],[-8.7,-7.3,1.25],[8.8,-7.5,1.2]].forEach(([x,z,s])=>addFigure(scene,x,z,s,0,Math.PI));
-
-/* distant watchers */
-[[-13,-17,.86],[12,-22,.78],[-17,-27,.7],[0,-31,.55]].forEach(([x,z,s])=>addFigure(scene,x,z,s,0,Math.PI));
-
-/* ── monochrome playground ─────────────────────────────────── */
-function makeSwing(){
-  const g = new THREE.Group();
-  addBox(g,5.4,.16,.16,white,0,3.0,0,0,0,true);
-  [-2.55,2.55].forEach(x=>{
-    addBox(g,.16,3.0,.16,white,x,1.5,0,0,0,true);
-    addBox(g,.12,3.2,.12,white,x,1.55,-.75,0,.20,true);
-    addBox(g,.12,3.2,.12,white,x,1.55,.75,0,-.20,true);
-  });
-  [-1.25,1.25].forEach(x=>{
-    [-.28,.28].forEach(dx=> g.add(cyl(.024,.024,2.1,gray,x+dx,1.95,0,6)));
-    addBox(g,.72,.08,.32,dark,x,.88,0,0,0,true);
-  });
-  return g;
-}
-function makeSlide(){
-  const g = new THREE.Group();
-  [-.55,.55].forEach(x=> addBox(g,.10,2.5,.10,white,x,1.25,.3,0,0,true));
-  for(let i=0;i<5;i++) addBox(g,1.2,.07,.07,white,0,.35+i*.48,.3,0,0,false);
-  addBox(g,1.5,.12,1.3,white,0,2.55,0,0,0,true);
-  const chute = box(1.05,.10,3.2,white,0,1.35,1.35);
-  chute.rotation.x = .72; addMesh(g,chute,true);
-  [-.55,.55].forEach(x=>{
-    const r = box(.08,.34,3.2,white,x,1.42,1.35);
-    r.rotation.x = .72; addMesh(g,r,true);
-  });
-  return g;
-}
-function makeRoundabout(){
-  const g = new THREE.Group();
-  const p = cyl(2.0,2.0,.16,bone,0,.16,0,24); addMesh(g,p,true);
-  g.add(cyl(.14,.14,1.3,white,0,.8,0,8));
-  for(let i=0;i<4;i++){
-    const a=i*Math.PI/2;
-    addBox(g,1.7,.08,.08,white,Math.cos(a)*.9,1.15,Math.sin(a)*.9,-a,0,false);
-  }
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(1.05,.35,8),white);
-  roof.position.set(0,1.55,0); addMesh(g,roof,true);
-  return g;
-}
-function makeSeesaw(){
-  const g = new THREE.Group();
-  const f = new THREE.Mesh(new THREE.ConeGeometry(.55,.75,4),white);
-  f.position.set(0,.375,0); f.rotation.y=Math.PI/4; addMesh(g,f,true);
-  const plank = box(4.2,.14,.5,white,0,.8,0,0,.12); addMesh(g,plank,true);
-  [-1.7,1.7].forEach(x=> addBox(g,.45,.08,.55,dark,x,.9-x*.12/2.0,0,0,0,true));
-  return g;
-}
-function makeClimber(){
-  const g = new THREE.Group();
-  [[-1.2,-.8],[1.2,-.8],[-1.2,.8],[1.2,.8]].forEach(([x,z])=> addBox(g,.12,2.8,.12,white,x,1.4,z,0,0,true));
-  [.7,1.4,2.1,2.7].forEach(y=>{
-    addBox(g,2.5,.07,.07,white,0,y,-.8,0,0,false);
-    addBox(g,2.5,.07,.07,white,0,y,.8,0,0,false);
-    addBox(g,.07,.07,1.7,white,-1.2,y,0,0,0,false);
-    addBox(g,.07,.07,1.7,white,1.2,y,0,0,0,false);
-  });
-  const d = box(.07,3.1,.07,white,0,1.45,0,0,.72);
-  addMesh(g,d,false);
-  return g;
-}
-function makeSandbox(){
-  const g = new THREE.Group();
-  [[0,-1.5,3.2,.16],[0,1.5,3.2,.16],[-1.5,0,.16,3.2],[1.5,0,.16,3.2]].forEach(([x,z,w,d])=>
-    addBox(g,w,.30,d,white,x,.15,z,0,0,true)
-  );
-  return g;
-}
-
-function place(g,x,z,ry=0,s=1){
-  g.position.set(x,0,z); g.rotation.y=ry; g.scale.setScalar(s); scene.add(g); return g;
-}
-place(makeSwing(),-6.7,-4.1,.12);
-place(makeSlide(),-6.3,-7.1,-.12);
-place(makeRoundabout(),6.5,-3.6,.20);
-place(makeSeesaw(),6.7,-6.9,-.15);
-place(makeClimber(),8.5,-1.2,-.10);
-place(makeSandbox(),-8.9,-2.0,.15);
-
-/* repeated fragments, swallowed by fog — desktop only */
-if(!lowPower){
-  place(makeSwing(),-13.5,-18,.45,.72);
-  place(makeSlide(),12.5,-23,-.35,.62);
-  place(makeRoundabout(),-18.5,-29,.1,.55);
-  place(makeClimber(),15.0,-16,.2,.55);
-}
-
-/* ── a faint white destination in the fog ──────────────────── */
-function glowTexture(){
-  const cv=document.createElement('canvas'); cv.width=cv.height=128;
-  const x=cv.getContext('2d');
-  const gr=x.createRadialGradient(64,64,0,64,64,64);
-  gr.addColorStop(0,'rgba(255,255,255,.95)');
-  gr.addColorStop(.30,'rgba(242,242,242,.38)');
-  gr.addColorStop(1,'rgba(255,255,255,0)');
-  x.fillStyle=gr; x.fillRect(0,0,128,128);
-  const t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.SRGBColorSpace;
-  return t;
-}
-const glowMat = new THREE.SpriteMaterial({map:glowTexture(), transparent:true, opacity:.1, depthWrite:false, blending:THREE.AdditiveBlending});
-const glow = new THREE.Sprite(glowMat);
-glow.position.set(0,11.8,-35); glow.scale.set(12,12,1); scene.add(glow);
-
-/* ── floating pixel dust ───────────────────────────────────── */
-let dust, dustMat;
-{
-  const N = lowPower ? 90 : 190;
-  const pos = new Float32Array(N*3);
-  for(let i=0;i<N;i++){
-    pos[i*3] = (Math.random()-.5)*40;
-    pos[i*3+1] = Math.random()*20;
-    pos[i*3+2] = -48 + Math.random()*58;
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos,3));
-  dustMat = new THREE.PointsMaterial({color:0xc8c8c8,size:.055,transparent:true,opacity:.34,depthWrite:false,sizeAttenuation:true});
-  dust = new THREE.Points(geo,dustMat);
-  scene.add(dust);
-}
-
-/* ── theme adaptation ──────────────────────────────────────── */
-const __root = document.documentElement;
-function applyRoomTheme(){
-  const dark = __root.dataset.theme === 'dark';
-  const bg = new THREE.Color(dark ? 0x040404 : 0x5a5a5a);
-  scene.background = bg;
-  scene.fog.color.copy(bg);
-  ground.material.color.set(dark ? 0x101010 : 0x787878);
-  gridVoid.visible = dark;
-  gridPaper.visible = !dark;
-  glowMat.opacity = dark ? .16 : .07;
-  if(dustMat){
-    dustMat.color.set(dark ? 0xdadada : 0x7a7a7a);
-    dustMat.opacity = dark ? .40 : .24;
-  }
-}
-applyRoomTheme();
-new MutationObserver(applyRoomTheme).observe(__root,{attributes:true,attributeFilter:['data-theme']});
-addEventListener('atlas-theme',applyRoomTheme);
-
-/* ── camera + motion ───────────────────────────────────────── */
-let mx=0,my=0,scrollP=0;
-addEventListener('mousemove',e=>{ mx=(e.clientX/innerWidth-0.5); my=(e.clientY/innerHeight-0.5); },{passive:true});
-addEventListener('scroll',()=>{ const h=document.documentElement; scrollP=h.scrollTop/(h.scrollHeight-h.clientHeight||1); },{passive:true});
-
-function resize(){
-  camera.aspect = innerWidth/innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setPixelRatio(fogPixelRatio());
-  renderer.setSize(innerWidth,innerHeight,false);
-}
-addEventListener('resize',resize); resize();
-
-const clock = new THREE.Clock();
-let lastFrame = 0;
-function frame(now){
-  requestAnimationFrame(frame);
-  if(document.hidden) return;
-  if(paused && document.body.dataset.roomOff==='1') return;
-  if(now && now-lastFrame < (lowPower ? 45 : 33)) return;
-  lastFrame = now || 0;
-  const dt = Math.min(clock.getDelta(),.05);
-  const t = clock.elapsedTime;
-
-  if(!paused){
-    const sway = Math.sin(t*.075)*.72;
-    const bob = Math.sin(t*.16)*.12;
-    const push = Math.cos(t*.052)*.38;
-    const mX = mx*.55, mY = my*.32;
-    const wide = innerWidth < 700;
-    camera.position.set(
-      sway + mX,
-      (wide ? 2.7 : 2.2) + bob + mY*-.38 - scrollP*.7,
-      (wide ? 14.5 : 9.5) + push
-    );
-    camera.lookAt(
-      sway*.28 + mX*.45,
-      (wide ? 6.0 : 5.6) - scrollP*.75 + mY*-.18,
-      -16
-    );
-
-    const darkFog = __root.dataset.theme === 'dark';
-    scene.fog.near = 7.5 + Math.sin(t*.11)*.4;
-    scene.fog.far = (darkFog ? 56 : 50) + Math.sin(t*.07)*3;
-    glowMat.opacity = (darkFog ? .16 : .07) + Math.sin(t*.65)*.015;
-    if(dust){ dust.rotation.y = t*.004; dust.position.y = Math.sin(t*.12)*.12; }
-    /* the watchers breathe almost imperceptibly */
-    for(let i=0;i<crowd.length;i++){
-      crowd[i].rotation.z = Math.sin(t*.55+i*.9)*.006;
-    }
-  }
-  renderer.render(scene,camera);
-}
-/* render once before revealing, so the deferred canvas never flashes dark */
-camera.position.set(0, innerWidth<700 ? 2.7 : 2.2, innerWidth<700 ? 14.5 : 9.9);
-camera.lookAt(0, innerWidth<700 ? 6.0 : 5.6, -16);
-renderer.render(scene,camera);
-document.body.classList.add('has-room');
-requestAnimationFrame(frame);
-}
-
-/* Build the scene from the vendored Three.js global (works offline and from file://) */
-function boot(){
-  if(!window.THREE){
-    canvas.style.display='none';
-    var rt=document.getElementById('roomToggle'); if(rt) rt.style.display='none';
-    return;
-  }
-  try{ start(window.THREE); }
-  catch(e){
-    canvas.style.display='none';
-    var rt2=document.getElementById('roomToggle'); if(rt2) rt2.style.display='none';
-  }
-}
-if('requestIdleCallback' in window){ requestIdleCallback(boot,{timeout:3000}); }
-else { setTimeout(boot,1500); }
-})();
-
-</script>
-  <script src="app.js?v=2"></script>
+      <path d="M320 12l12 12-12 12-12-12z" fill="currentColor"/>
+      <circle cx="320" cy="24" r="2.6" fill="var(--bg)"/>
+    </symbol>
+  </svg>
+
+  <!-- ── Scripts: vendor → scene → birds → effects → app ─────── -->
+  <script src="assets/vendor/three.global.js"></script>
+  <script src="void-scene.js" defer></script>
+  <script src="birds.js" defer></script>
+  <script src="effects.js" defer></script>
+  <script src="app.js?v=3" defer></script>
 </body>
 </html>

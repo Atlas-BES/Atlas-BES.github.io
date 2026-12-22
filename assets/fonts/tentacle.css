@@ -1,0 +1,51 @@
+/* ══════════════════════════════════════════════════════════════════
+   ATLAS — Tentacle custom display faces
+   Two genuine hand-built TrueType families (see tools/build-tentacle-font.mjs).
+
+     'Tentacle Void'  — ornate tentacle display: curling tips, sucker eyes
+     'Tentacle Sigil' — restrained small-caps / monogram of the same skeletons
+
+   Both files sit next to this stylesheet, so the relative url() resolves
+   from any page that links this CSS (file:// or static server alike).
+   ══════════════════════════════════════════════════════════════════ */
+
+@font-face {
+  font-family: 'Tentacle Void';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('tentacle-void.woff') format('woff'),
+       url('tentacle-void.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Tentacle Sigil';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('tentacle-sigil.woff') format('woff'),
+       url('tentacle-sigil.ttf') format('truetype');
+}
+
+/* ── Contract ──────────────────────────────────────────────────────
+   .font-tentacle / --font-tentacle  → display headings, hero wordmark
+   .font-sigil    / --font-sigil     → small-caps labels, monograms
+   Both classes only set the family, so a page can layer its own
+   size, weight and tracking on top.
+   ────────────────────────────────────────────────────────────────── */
+:root {
+  --font-tentacle: 'Tentacle Void', 'Silkscreen', 'DejaVu Sans', 'Courier New', monospace;
+  --font-sigil: 'Tentacle Sigil', 'Tentacle Void', 'Silkscreen', 'DejaVu Sans', 'Courier New', monospace;
+}
+
+.font-tentacle {
+  font-family: var(--font-tentacle);
+  letter-spacing: 0.015em;
+  font-feature-settings: 'kern' 1;
+}
+
+.font-sigil {
+  font-family: var(--font-sigil);
+  letter-spacing: 0.055em;
+  font-feature-settings: 'kern' 1;
+}

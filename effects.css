@@ -1,0 +1,625 @@
+/* ══════════════════════════════════════════════════════════════════
+   ATLAS — DOPAMINE EFFECTS (monochrome, Lord of Mysteries flavoured)
+   Custom ink cursor + trail, click ripples/particles/reward words,
+   3D tilt + glare, magnetic controls, scroll reveal stagger,
+   Sequence ascension rail, top progress fallback, section fog wipe,
+   tarot whisper toasts, number counters, page-transition curtain,
+   hero flourish, input focus glow, smooth anchors.
+
+   z-index contract: cursor/particles canvas 3, fog wipe 4, progress 130,
+   rail 125, reward words + tarot toast 140, page-transition curtain 180.
+   Every overlay is pointer-events:none.
+   ══════════════════════════════════════════════════════════════════ */
+
+:root {
+  --fx-ink: var(--ink, #0a0a0a);
+  --fx-panel: var(--panel, #efefef);
+  --fx-paper: var(--paper, #cfcfcf);
+  --fx-bg: var(--bg, #cfcfcf);
+  --fx-line: var(--line, rgba(10, 10, 10, .24));
+  --fx-font-tentacle: var(--font-tentacle, var(--fd, 'Silkscreen', 'DejaVu Sans', 'Courier New', monospace));
+  --fx-font-mono: var(--font-mono, var(--fb, 'VT323', 'DejaVu Sans', 'Courier New', monospace));
+}
+
+/* ── Fixed overlays ──────────────────────────────────────────── */
+#dopaFxCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 3;
+  pointer-events: none;
+}
+html:not(.dopa-rich) #dopaFxCanvas { display: none; }
+
+/* Top progress fallback (only when the page has no #pbar) */
+.dopa-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  z-index: 130;
+  pointer-events: none;
+  background: var(--fx-ink);
+  transform: scaleX(var(--dopa-progress, 0));
+  transform-origin: 0 50%;
+  opacity: .9;
+  transition: opacity .35s ease;
+}
+.dopa-progress.is-idle { opacity: 0; }
+
+/* ── Sequence ascension rail ─────────────────────────────────── */
+.dopa-rail {
+  position: fixed;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 125;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 9px 2px;
+  color: var(--fx-ink);
+  font-family: var(--fx-font-mono);
+  opacity: .88;
+  transition: opacity .4s ease;
+  --dopa-rail-p: 0;
+}
+.dopa-rail.is-idle { opacity: 0; visibility: hidden; }
+.dopa-rail::before {
+  content: '';
+  position: absolute;
+  right: 8px;
+  top: 16px;
+  bottom: 16px;
+  width: 1px;
+  background: var(--fx-line);
+}
+.dopa-rail-fill {
+  position: absolute;
+  right: 7px;
+  top: 16px;
+  bottom: 16px;
+  width: 3px;
+  background: var(--fx-ink);
+  transform-origin: 50% 100%;
+  transform: scaleY(var(--dopa-rail-p, 0));
+  opacity: .5;
+}
+.dopa-rail-title {
+  font-family: var(--fx-font-tentacle);
+  font-size: 5.5px;
+  letter-spacing: .9px;
+  text-transform: uppercase;
+  opacity: .5;
+  margin-bottom: 7px;
+  padding-right: 1px;
+}
+.dopa-rail-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column-reverse;
+  position: relative;
+  z-index: 1;
+}
+.dopa-rail-stage {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  height: 17px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.dopa-rail-name {
+  font-size: 9px;
+  line-height: 1;
+  letter-spacing: .2px;
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: right;
+  opacity: 0;
+  transform: translateX(5px);
+  transition: opacity .3s ease, transform .3s ease;
+}
+.dopa-rail-stage.is-near .dopa-rail-name { opacity: .34; transform: none; }
+.dopa-rail-stage.is-active .dopa-rail-name { opacity: 1; transform: none; font-weight: 700; }
+.dopa-rail-dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border: 1px solid var(--fx-ink);
+  background: var(--fx-bg, #cfcfcf);
+  transform: rotate(45deg);
+  transition: transform .28s cubic-bezier(.3, 1.4, .4, 1), background-color .28s ease;
+}
+.dopa-rail-stage.is-passed .dopa-rail-dot { background: var(--fx-ink); opacity: .55; }
+.dopa-rail-stage.is-active .dopa-rail-dot {
+  background: var(--fx-ink);
+  opacity: 1;
+  transform: rotate(45deg) scale(1.55);
+  box-shadow: 0 0 0 2px var(--fx-bg, #cfcfcf), 0 0 0 3px var(--fx-ink);
+}
+@media (max-width: 1399px) {
+  .dopa-rail { display: none; }
+}
+/* chess page uses wide side columns: keep the rail out of their gutter until it fits */
+@media (max-width: 1599px) {
+  body.ch-body .dopa-rail { display: none; }
+}
+
+/* ── Custom cursor: OS-rendered ink tendril ring (always above content) ──
+   The #dopaFxCanvas stays on the site's --z-fx (3) layer for trail + particles;
+   the pointer itself is a CSS cursor so it is never hidden behind panels. */
+:root {
+  --dopa-cur: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke='%23141312' stroke-width='1.5' stroke-linecap='round'%3E%3Ccircle cx='16' cy='16' r='8'/%3E%3Cpath d='M16 8c1-3 3-4.2 5.4-4.6M16 24c1 3 3 4.2 5.4 4.6M8 16c-3-1-4.2-3-4.6-5.4'/%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='1.6' fill='%23141312'/%3E%3C/svg%3E") 16 16, auto;
+  --dopa-cur-hover: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke='%23141312' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='16' cy='16' r='9.4'/%3E%3Cpath d='M16 6.6c1.3-3.2 3.8-4.3 6.4-4.4M16 25.4c1.3 3.2 3.8 4.3 6.4 4.4M6.6 16c-3.2-1.3-4.3-3.8-4.4-6.4M25.4 16c3.2-1.3 4.3-3.8 4.4-6.4'/%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='2' fill='%23141312'/%3E%3C/svg%3E") 16 16, pointer;
+}
+html[data-theme="dark"] {
+  --dopa-cur: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke='%23ece6d8' stroke-width='1.5' stroke-linecap='round'%3E%3Ccircle cx='16' cy='16' r='8'/%3E%3Cpath d='M16 8c1-3 3-4.2 5.4-4.6M16 24c1 3 3 4.2 5.4 4.6M8 16c-3-1-4.2-3-4.6-5.4'/%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='1.6' fill='%23ece6d8'/%3E%3C/svg%3E") 16 16, auto;
+  --dopa-cur-hover: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke='%23ece6d8' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='16' cy='16' r='9.4'/%3E%3Cpath d='M16 6.6c1.3-3.2 3.8-4.3 6.4-4.4M16 25.4c1.3 3.2 3.8 4.3 6.4 4.4M6.6 16c-3.2-1.3-4.3-3.8-4.4-6.4M25.4 16c3.2-1.3 4.3-3.8 4.4-6.4'/%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='2' fill='%23ece6d8'/%3E%3C/svg%3E") 16 16, pointer;
+}
+html.dopa-cursor *:not(input):not(textarea):not(select):not([contenteditable]):not(canvas) {
+  cursor: var(--dopa-cur) !important;
+}
+html.dopa-cursor :is(a, button, [role="button"], [data-tilt], .chip, .tarot-card, .seq-item, .pg, .btn, label, .play) {
+  cursor: var(--dopa-cur-hover) !important;
+}
+html.dopa-cursor input,
+html.dopa-cursor textarea { cursor: text; }
+html.dopa-cursor select,
+html.dopa-cursor [contenteditable],
+html.dopa-cursor [contenteditable] *,
+html.dopa-cursor canvas { cursor: auto; }
+
+/* ── Reveal stagger (pairs with app.js .reveal/.in, uses --rd) ── */
+html.dopa-effects.js .reveal,
+html.dopa-effects.reveal-armed .reveal {
+  transition-delay: var(--rd, var(--dopa-reveal-delay, 0ms));
+}
+html.dopa-effects .hero-name { position: relative; }
+
+/* ── Tilt + glare ────────────────────────────────────────────── */
+.dopa-tilt-host { position: relative; }
+.dopa-glare {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  pointer-events: none;
+  border-radius: inherit;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity .28s ease;
+  background: radial-gradient(280px circle at var(--dopa-mx, 50%) var(--dopa-my, 50%), rgba(255, 255, 255, .26), rgba(255, 255, 255, .05) 42%, transparent 68%);
+}
+html[data-theme="dark"] .dopa-glare {
+  background: radial-gradient(280px circle at var(--dopa-mx, 50%) var(--dopa-my, 50%), rgba(214, 228, 252, .18), rgba(214, 228, 252, .04) 42%, transparent 68%);
+}
+.dopa-glare::after {
+  content: '';
+  position: absolute;
+  inset: -40% -70%;
+  background: linear-gradient(105deg, transparent 43%, rgba(255, 255, 255, .32) 50%, transparent 57%);
+  transform: translateX(-70%);
+  opacity: 0;
+}
+html[data-theme="dark"] .dopa-glare::after {
+  background: linear-gradient(105deg, transparent 43%, rgba(214, 228, 252, .2) 50%, transparent 57%);
+}
+.dopa-tilting > .dopa-glare { opacity: 1; }
+.dopa-tilting > .dopa-glare::after { animation: dopaShimmer 1.35s cubic-bezier(.3, .6, .3, 1) 1; }
+@keyframes dopaShimmer {
+  0% { transform: translateX(-70%); opacity: 0; }
+  14% { opacity: .9; }
+  100% { transform: translateX(70%); opacity: 0; }
+}
+html.dopa-effects .dopa-tiltable.dopa-tilting {
+  transition: transform .11s ease-out, box-shadow .2s ease, background-color .2s ease;
+  will-change: transform;
+}
+html.dopa-effects .dopa-magnet-active { will-change: translate; }
+
+/* ── Click ripple (DOM ring, always above panels) ────────────── */
+.dopa-ripple {
+  position: fixed;
+  z-index: 140;
+  left: 0;
+  top: 0;
+  width: 2px;
+  height: 2px;
+  margin: -1px 0 0 -1px;
+  border-radius: 50%;
+  border: 1.5px solid var(--fx-ink);
+  pointer-events: none;
+  opacity: 0;
+  animation: dopaDomRipple .56s cubic-bezier(.2, .7, .3, 1) forwards;
+  will-change: transform, opacity;
+}
+@keyframes dopaDomRipple {
+  0% { opacity: .55; transform: translate(0, 0) scale(1); }
+  60% { opacity: .3; }
+  100% { opacity: 0; transform: translate(0, 0) scale(var(--dopa-ripple-r, 38)); }
+}
+
+/* ── Tarot sparkles (DOM layer so they read above panels) ────── */
+.dopa-spark {
+  position: fixed;
+  z-index: 140;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  line-height: 1;
+  color: var(--fx-ink);
+  text-shadow: 0 0 4px var(--fx-bg, #cfcfcf);
+  opacity: 0;
+  animation: dopaSparkOut .95s cubic-bezier(.2, .7, .3, 1) forwards;
+  will-change: transform, opacity;
+}
+@keyframes dopaSparkOut {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.45) rotate(0deg); }
+  14% { opacity: .95; }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--sx, 0px)), calc(-50% + var(--sy, -24px))) scale(1.1) rotate(var(--sr, 70deg)); }
+}
+
+/* ── Reward words ────────────────────────────────────────────── */
+.dopa-reward {
+  position: fixed;
+  z-index: 140;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  margin: 0;
+  font-family: var(--fx-font-tentacle);
+  font-size: 7px;
+  line-height: 1;
+  letter-spacing: .3px;
+  white-space: nowrap;
+  color: var(--fx-ink);
+  text-shadow:
+    0 0 2px var(--fx-bg, #cfcfcf), 1px 1px 0 var(--fx-bg, #cfcfcf),
+    -1px -1px 0 var(--fx-bg, #cfcfcf), 1px -1px 0 var(--fx-bg, #cfcfcf),
+    -1px 1px 0 var(--fx-bg, #cfcfcf);
+  animation: dopaRewardFloat 1.1s cubic-bezier(.2, .8, .2, 1) forwards;
+  will-change: transform, opacity;
+}
+.dopa-reward--glyph { font-size: 15px; line-height: 1; letter-spacing: 0; }
+@keyframes dopaRewardFloat {
+  0% { opacity: 0; transform: translate(-50%, -50%) translateY(7px) scale(.9); }
+  16% { opacity: 1; transform: translate(-50%, -50%) translateY(0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) translateY(-34px) scale(1); }
+}
+
+/* ── Tarot whisper toast ─────────────────────────────────────── */
+.dopa-tarot {
+  position: fixed;
+  left: 18px;
+  bottom: 78px;
+  z-index: 140;
+  width: 198px;
+  height: 116px;
+  perspective: 760px;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(10px);
+  transition: opacity .22s ease, transform .22s ease, visibility 0s linear .26s;
+  font-family: var(--fx-font-tentacle);
+  color: var(--fx-ink);
+}
+.dopa-tarot.is-show {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity .22s ease, transform .22s ease, visibility 0s linear 0s;
+}
+.dopa-tarot-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transform: rotateY(180deg);
+  transition: transform .56s cubic-bezier(.3, 1.08, .4, 1);
+}
+.dopa-tarot.is-show .dopa-tarot-inner { transform: rotateY(0deg); }
+.dopa-tarot-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 10px 12px;
+  text-align: center;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  border: 2px solid var(--fx-ink);
+  background: var(--fx-panel, #efefef);
+  box-shadow: 4px 4px 0 var(--fx-line, rgba(10, 10, 10, .24));
+  overflow: hidden;
+}
+.dopa-tarot-front::before,
+.dopa-tarot-front::after {
+  content: '';
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--fx-ink);
+  opacity: .45;
+}
+.dopa-tarot-front::before { left: 5px; top: 5px; border-right: 0; border-bottom: 0; }
+.dopa-tarot-front::after { right: 5px; bottom: 5px; border-left: 0; border-top: 0; }
+.dopa-tarot-back {
+  transform: rotateY(180deg);
+  background: var(--fx-ink);
+  color: var(--fx-panel, #efefef);
+  box-shadow: 4px 4px 0 var(--fx-line, rgba(10, 10, 10, .24));
+}
+.dopa-tarot-num {
+  font-family: var(--fx-font-mono);
+  font-size: 10px;
+  letter-spacing: .8px;
+  opacity: .7;
+  line-height: 1;
+}
+.dopa-tarot-name {
+  font-family: var(--fx-font-tentacle);
+  font-size: 9px;
+  line-height: 1.15;
+  letter-spacing: .4px;
+  text-transform: uppercase;
+  max-width: 100%;
+}
+.dopa-tarot-aph {
+  font-family: var(--fx-font-mono);
+  font-size: 13px;
+  line-height: 1.15;
+  opacity: .92;
+  max-width: 100%;
+}
+.dopa-tarot-sigil { font-size: 22px; line-height: 1; letter-spacing: 0; opacity: .9; }
+.dopa-tarot-backtext {
+  font-family: var(--fx-font-tentacle);
+  font-size: 5.5px;
+  letter-spacing: 1px;
+  opacity: .8;
+}
+@media (max-width: 640px) {
+  .dopa-tarot { left: 10px; bottom: 66px; width: 168px; height: 108px; }
+  .dopa-tarot-aph { font-size: 12px; }
+}
+
+/* ── Page-transition curtain (overlay fallback) ──────────────── */
+.dopa-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 180;
+  pointer-events: none;
+  visibility: hidden;
+  transform: translateX(101%);
+  background:
+    radial-gradient(ellipse 70% 60% at 20% 30%, rgba(255, 255, 255, .16), transparent 65%),
+    radial-gradient(ellipse 60% 50% at 80% 70%, rgba(0, 0, 0, .08), transparent 65%),
+    linear-gradient(90deg, var(--fx-panel, #efefef), var(--fx-bg, #cfcfcf) 48%, var(--fx-panel, #efefef));
+  will-change: transform;
+}
+html[data-theme="dark"] .dopa-curtain {
+  background:
+    radial-gradient(ellipse 70% 60% at 20% 30%, rgba(255, 255, 255, .05), transparent 65%),
+    radial-gradient(ellipse 60% 50% at 80% 70%, rgba(0, 0, 0, .5), transparent 65%),
+    linear-gradient(90deg, var(--fx-panel, #111111), var(--fx-bg, #070707) 48%, var(--fx-panel, #111111));
+}
+.dopa-curtain::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, rgba(10, 10, 10, .05) 0 1px, transparent 1px 4px);
+  opacity: .6;
+}
+.dopa-curtain::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 7px;
+  background: var(--fx-ink);
+  opacity: .85;
+}
+.dopa-curtain.is-wiping {
+  visibility: visible;
+  animation: dopaCurtainIn .37s cubic-bezier(.7, 0, .28, 1) forwards;
+}
+.dopa-curtain.is-revealing {
+  visibility: visible;
+  transform: translateX(0);
+  animation: dopaCurtainOut .44s cubic-bezier(.7, 0, .28, 1) forwards;
+}
+@keyframes dopaCurtainIn {
+  from { transform: translateX(101%); }
+  to { transform: translateX(0); }
+}
+@keyframes dopaCurtainOut {
+  from { transform: translateX(0); }
+  to { transform: translateX(-101%); }
+}
+
+/* Native cross-document View Transitions when the browser has them */
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: dopaVtOut .34s cubic-bezier(.7, 0, .3, 1) both; }
+::view-transition-new(root) { animation: dopaVtIn .4s cubic-bezier(.7, 0, .3, 1) both; }
+@keyframes dopaVtOut {
+  from { opacity: 1; transform: translateX(0); }
+  to { opacity: 0; transform: translateX(-2%); }
+}
+@keyframes dopaVtIn {
+  from { opacity: 0; transform: translateX(2%); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ── Section fog wipe ────────────────────────────────────────── */
+.dopa-fog-wipe {
+  position: fixed;
+  inset: 0;
+  z-index: 11;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    linear-gradient(100deg, transparent 0%, rgba(255, 255, 255, .22) 24%, var(--fx-bg, #cfcfcf) 52%, rgba(210, 210, 210, .18) 76%, transparent 100%);
+  filter: blur(6px);
+  transform: translateX(-100%);
+}
+html[data-theme="dark"] .dopa-fog-wipe {
+  background:
+    linear-gradient(100deg, transparent 0%, rgba(210, 210, 210, .06) 24%, rgba(18, 18, 22, .8) 52%, rgba(210, 210, 210, .04) 76%, transparent 100%);
+}
+.dopa-fog-wipe.is-wiping {
+  animation: dopaFogWipe .95s cubic-bezier(.45, .05, .35, 1) 1;
+}
+@keyframes dopaFogWipe {
+  0% { opacity: 0; transform: translateX(-100%); }
+  18% { opacity: .7; }
+  55% { opacity: .55; }
+  100% { opacity: 0; transform: translateX(100%); }
+}
+
+/* ── Hero flourish: cursor spotlight + scan pulse ────────────── */
+#hero { position: relative; }
+#hero > .hero-inner { position: relative; z-index: 1; }
+.dopa-hero-spot {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .45s ease;
+  background: radial-gradient(340px circle at var(--dopa-spot-x, 50%) var(--dopa-spot-y, 48%), rgba(255, 255, 255, .2), rgba(255, 255, 255, .05) 42%, transparent 70%);
+  mix-blend-mode: soft-light;
+}
+html[data-theme="dark"] .dopa-hero-spot {
+  background: radial-gradient(340px circle at var(--dopa-spot-x, 50%) var(--dopa-spot-y, 48%), rgba(208, 222, 248, .16), rgba(208, 222, 248, .04) 42%, transparent 70%);
+}
+#hero.dopa-spot-on > .dopa-hero-spot { opacity: 1; }
+
+.dopa-hero-scan {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: block;
+  pointer-events: none;
+  overflow: hidden;
+}
+.dopa-hero-scan::before {
+  content: '';
+  position: absolute;
+  left: -6%;
+  right: -6%;
+  top: 0;
+  height: 42%;
+  opacity: 0;
+  transform: translateY(-140%);
+  background: linear-gradient(180deg, transparent, var(--fx-line, rgba(10, 10, 10, .24)) 38%, var(--fx-ink) 50%, var(--fx-line, rgba(10, 10, 10, .24)) 62%, transparent);
+}
+.hero-name.dopa-scanning .dopa-hero-scan::before {
+  animation: dopaHeroScan .72s steps(12, end) 1;
+}
+.hero-name.dopa-scanning {
+  animation: dopaHeroJitter .72s steps(1, end) 1;
+}
+@keyframes dopaHeroScan {
+  0% { opacity: 0; transform: translateY(-140%); }
+  10% { opacity: .7; }
+  82% { opacity: .55; }
+  100% { opacity: 0; transform: translateY(330%); }
+}
+@keyframes dopaHeroJitter {
+  0%, 100% { transform: translate(0, 0); }
+  12% { transform: translate(-1px, 0); }
+  19% { transform: translate(1.5px, 0); }
+  26% { transform: translate(-1px, 0); }
+  33% { transform: translate(0, 0); }
+}
+
+/* ── Press springs ───────────────────────────────────────────── */
+html.dopa-effects .dopa-press { animation: dopaPress .28s cubic-bezier(.3, 1.5, .45, 1) 1; }
+@keyframes dopaPress {
+  0% { scale: 1; }
+  28% { scale: .935; }
+  62% { scale: 1.035; }
+  100% { scale: 1; }
+}
+
+/* ── Input focus glow ────────────────────────────────────────── */
+html.dopa-effects :is(input, textarea, select, [contenteditable="true"]):focus {
+  box-shadow:
+    0 0 0 2px var(--fx-panel, #efefef),
+    0 0 0 4px var(--fx-ink, #0a0a0a),
+    0 0 22px rgba(0, 0, 0, .18);
+  transition: box-shadow .22s ease;
+}
+html[data-theme="dark"].dopa-effects :is(input, textarea, select, [contenteditable="true"]):focus {
+  box-shadow:
+    0 0 0 2px var(--fx-bg, #070707),
+    0 0 0 4px var(--fx-ink, #f2f2f2),
+    0 0 22px rgba(214, 228, 252, .2);
+}
+
+/* ── Marquee injection (only fills an empty .marquee slot) ───── */
+.dopa-marquee {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.dopa-marquee-track {
+  display: inline-flex;
+  gap: 2.2em;
+  padding-left: 0;
+  will-change: transform;
+  animation: dopaMarquee 30s linear infinite;
+  font-family: var(--fx-font-tentacle);
+  font-size: 7px;
+  letter-spacing: .6px;
+  text-transform: uppercase;
+  color: var(--fx-ink);
+}
+.dopa-marquee-track span { display: inline-block; padding: .8em 0; }
+.dopa-marquee-track .dopa-marquee-group { display: inline-flex; align-items: center; gap: 1.5em; }
+@keyframes dopaMarquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dopa-marquee-track { animation: none; }
+}
+
+/* ── Reduced motion / low power ──────────────────────────────── */
+html.low-power .dopa-glare::after { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  html.dopa-effects.js .reveal,
+  html.reveal-armed .reveal { opacity: 1 !important; transform: none !important; }
+  .dopa-ripple,
+  .dopa-spark { display: none !important; }
+  #dopaFxCanvas,
+  .dopa-fog-wipe,
+  .dopa-hero-spot,
+  .dopa-hero-scan,
+  .dopa-curtain { display: none !important; }
+  .dopa-progress,
+  .dopa-rail-name,
+  .dopa-rail-dot,
+  .dopa-tarot,
+  .dopa-tarot-inner { transition: none !important; }
+  .dopa-reward { animation: none !important; opacity: 1; transform: translate(-50%, -50%) !important; }
+  .dopa-press { animation: none !important; }
+  ::view-transition-old(root),
+  ::view-transition-new(root) { animation-duration: .01ms !important; }
+}

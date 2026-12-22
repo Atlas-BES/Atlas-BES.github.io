@@ -1,0 +1,283 @@
+/* ══════════════════════════════════════════════════════════════════
+   ATLAS — THE VOID SCENE LAYERS  (void-scene.css)
+   Owns the 3D canvas layer (z 0) and the scene's own atmosphere
+   layers (z 1: fog wash, cloth weave, grain, vignette). All colours
+   carry fallbacks so the layers still render without page tokens.
+
+   Integration contract
+   - #roomCanvas                  z 0 · fixed · pointer-events none
+   - body.has-room                scene is live (added by void-scene.js)
+   - body.room-sharp              FOG · SHARP (higher internal res)
+   - body[data-room-off="1"]      FOG · OFF (loop paused, canvas dimmed)
+   - html[data-theme]             light = paper fog · dark = dark-blue cloth
+   - html.low-power               trimmed resolution / effects
+   - .void-atmos                  scene atmosphere overlay (fog / weave /
+                                  grain / vignette), found or injected by
+                                  void-scene.js in any page that lacks it
+   The standalone preview (void-demo.html) opts into the full-bleed
+   paper/cloth base with <body class="void-demo">; the main site keeps
+   its own tokens (styles.css) and shares the canvas + overlay rules.
+   ══════════════════════════════════════════════════════════════════ */
+
+:root {
+  /* scene palette (fallbacks match the site's light paper fog) */
+  --void-fog-light: #d4d2cf;
+  --void-fog-light-hi: #e6e3de;
+  --void-fog-light-lo: #c2c0bb;
+  --void-cloth: #070b14;
+  --void-cloth-2: #0b1220;
+  --void-bone: #ece6d8;
+  --void-bone-dim: #a3b4cc;
+  --void-ink: #141312;
+  --void-steel: #82a6cf;
+  --void-cyan: #8be9ff;
+  --void-crimson: #c8102e;
+  --void-z-canvas: 0;
+  --void-z-atmos: 1;
+  --void-ease: cubic-bezier(.23, 1, .32, 1);
+}
+
+/* ── Canvas layer (z-index 0) ─────────────────────────────────── */
+body > #roomCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: var(--void-z-canvas, 0);
+  display: block;
+  pointer-events: none;
+  background-color: var(--void-fog-light, #d4d2cf);
+  opacity: 1;
+  filter: none;
+  transform: none;
+  transition: opacity .55s ease;
+}
+html[data-theme="light"] body > #roomCanvas { opacity: .96; }
+html[data-theme="dark"] body > #roomCanvas {
+  opacity: 1;
+  background-color: var(--void-cloth, #070b14);
+}
+body.room-sharp > #roomCanvas { opacity: 1; }
+html[data-theme] body[data-room-off="1"] > #roomCanvas { opacity: .16; }
+body:not(.has-room) > #roomCanvas { opacity: 0 !important; }
+html.low-power body > #roomCanvas { transition: none; }
+
+/* ── Scene atmosphere overlay (z-index 1) ─────────────────────── */
+.void-atmos {
+  position: fixed;
+  inset: 0;
+  z-index: var(--void-z-atmos, 1);
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity .8s ease;
+}
+.void-atmos > * { position: absolute; inset: 0; pointer-events: none; }
+body.has-room .void-atmos { opacity: 1; }
+html[data-theme] body[data-room-off="1"] .void-atmos { opacity: .25; }
+body:not(.has-room) .void-atmos { opacity: 0 !important; }
+
+/* light theme: paper fog breathing over the scene */
+.void-fog {
+  background:
+    radial-gradient(96vmax 56vmax at 50% 84%, rgba(255, 255, 255, .20), transparent 68%),
+    radial-gradient(64vmax 46vmax at 4% 6%, rgba(255, 255, 255, .14), transparent 70%),
+    radial-gradient(58vmax 40vmax at 96% 22%, rgba(110, 106, 98, .10), transparent 72%),
+    linear-gradient(180deg, rgba(96, 92, 86, .08) 0%, rgba(236, 233, 227, 0) 40%, rgba(255, 255, 255, .14) 100%);
+  mix-blend-mode: soft-light;
+  animation: voidFogBreath 28s ease-in-out infinite alternate;
+  will-change: opacity;
+}
+html[data-theme="dark"] .void-fog {
+  background:
+    radial-gradient(84vmax 52vmax at 50% 74%, rgba(96, 140, 205, .12), transparent 68%),
+    radial-gradient(60vmax 40vmax at 84% 4%, rgba(50, 90, 150, .10), transparent 70%),
+    linear-gradient(180deg, rgba(2, 5, 12, .26) 0%, rgba(2, 5, 12, 0) 44%, rgba(40, 74, 122, .08) 100%);
+  mix-blend-mode: screen;
+}
+
+/* dark theme: woven dark-blue cloth sheen over the void */
+.void-weave {
+  opacity: 0;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(180, 210, 250, .05) 0 1px, transparent 1px 5px),
+    repeating-linear-gradient(90deg, rgba(140, 176, 228, .045) 0 1px, transparent 1px 5px),
+    repeating-linear-gradient(45deg, rgba(200, 224, 255, .03) 0 1px, transparent 1px 7px);
+  mix-blend-mode: screen;
+}
+html[data-theme="dark"] .void-weave { opacity: .55; }
+
+/* procedural film grain (inline SVG noise, no network) */
+.void-grain {
+  opacity: .06;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.86' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+}
+html[data-theme="dark"] .void-grain { opacity: .1; mix-blend-mode: soft-light; }
+
+.void-vignette {
+  background: radial-gradient(ellipse 124% 98% at 50% 42%, transparent 48%, rgba(40, 37, 33, .22) 100%);
+}
+html[data-theme="dark"] .void-vignette {
+  background: radial-gradient(ellipse 124% 98% at 50% 40%, transparent 38%, rgba(1, 3, 8, .78) 100%);
+}
+
+@keyframes voidFogBreath {
+  0% { opacity: .84; }
+  100% { opacity: 1; }
+}
+
+/* ── Standalone preview base (void-demo.html only) ─────────────── */
+body.void-demo {
+  margin: 0;
+  min-height: 100vh;
+  overflow-x: hidden;
+  background: var(--void-fog-light, #d4d2cf);
+  color: var(--void-ink, #141312);
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  -webkit-font-smoothing: antialiased;
+}
+body.void-demo::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--void-fog-light, #d4d2cf);
+  background-image:
+    radial-gradient(120% 82% at 50% -8%, rgba(255, 255, 255, .58), transparent 62%),
+    radial-gradient(90% 60% at 92% 10%, rgba(110, 106, 98, .14), transparent 64%),
+    repeating-linear-gradient(0deg, rgba(20, 19, 18, .024) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(90deg, rgba(20, 19, 18, .016) 0 1px, transparent 1px 4px),
+    linear-gradient(180deg, var(--void-fog-light-hi, #e6e3de) 0%, var(--void-fog-light, #d4d2cf) 46%, var(--void-fog-light-lo, #c2c0bb) 100%);
+}
+html[data-theme="dark"] body.void-demo {
+  background: var(--void-cloth, #070b14);
+  color: var(--void-bone, #ece6d8);
+}
+/* Dark-blue woven cloth: warp + weft + twill ribs, soft folds, dark edges */
+html[data-theme="dark"] body.void-demo::before {
+  background-color: var(--void-cloth-2, #0b1220);
+  background-image:
+    repeating-linear-gradient(90deg,
+      rgba(6, 11, 21, .62) 0 1px,
+      rgba(150, 188, 235, .055) 1px 2px,
+      transparent 2px 4px),
+    repeating-linear-gradient(0deg,
+      rgba(178, 208, 246, .06) 0 1px,
+      rgba(0, 0, 0, .32) 1px 2px,
+      transparent 2px 4px),
+    repeating-linear-gradient(45deg,
+      rgba(196, 220, 252, .075) 0 2px,
+      rgba(28, 50, 88, .18) 2px 5px,
+      rgba(4, 8, 16, .34) 5px 7px,
+      transparent 7px 10px),
+    repeating-linear-gradient(-45deg, rgba(0, 0, 0, .32) 0 2px, transparent 2px 9px),
+    radial-gradient(120% 82% at 16% -4%, rgba(78, 118, 174, .28), transparent 58%),
+    radial-gradient(96% 70% at 88% 14%, rgba(48, 84, 138, .22), transparent 62%),
+    linear-gradient(112deg,
+      rgba(0, 0, 0, .58) 0%,
+      rgba(0, 0, 0, 0) 17%,
+      rgba(74, 114, 172, .11) 38%,
+      rgba(0, 0, 0, 0) 55%,
+      rgba(0, 0, 0, .54) 86%,
+      rgba(0, 0, 0, .70) 100%),
+    radial-gradient(122% 100% at 50% 38%, transparent 38%, rgba(2, 5, 12, .82) 100%),
+    linear-gradient(180deg, #0d1830 0%, var(--void-cloth-2, #0b1220) 50%, #04080f 100%);
+}
+
+/* ── Preview chrome (void-demo.html only) ──────────────────────── */
+.void-demo .demo-spacer { height: 300vh; pointer-events: none; }
+
+.void-demo .demo-label {
+  position: fixed;
+  left: clamp(14px, 3vw, 34px);
+  bottom: clamp(14px, 3vw, 28px);
+  z-index: 10;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: min(72vw, 460px);
+  font-size: 10px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--void-ink, #141312);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .4);
+}
+html[data-theme="dark"] .void-demo .demo-label {
+  color: var(--void-bone, #ece6d8);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, .8);
+}
+.void-demo .demo-label strong {
+  font-size: 12px;
+  letter-spacing: .26em;
+  font-weight: 700;
+}
+.void-demo .demo-label span { opacity: .72; line-height: 1.55; letter-spacing: .12em; }
+
+.void-demo .demo-controls {
+  position: fixed;
+  top: clamp(12px, 2.4vw, 24px);
+  right: clamp(12px, 2.4vw, 24px);
+  z-index: 10;
+  display: flex;
+  gap: 8px;
+}
+.void-demo .demo-controls button {
+  appearance: none;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(20, 19, 18, .46);
+  background: rgba(242, 239, 233, .82);
+  color: var(--void-ink, #141312);
+  font: inherit;
+  font-size: 9px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: transform .2s var(--void-ease), border-color .2s ease, background-color .2s ease;
+}
+.void-demo .demo-controls button:hover { transform: translateY(-2px); border-color: var(--void-crimson, #c8102e); }
+.void-demo .demo-controls button:active { transform: scale(.95); }
+.void-demo .demo-controls button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+html[data-theme="dark"] .void-demo .demo-controls button {
+  border-color: rgba(214, 229, 248, .46);
+  background: rgba(13, 26, 48, .82);
+  color: var(--void-bone, #ece6d8);
+}
+.void-demo .demo-hint {
+  position: fixed;
+  right: clamp(14px, 3vw, 34px);
+  bottom: clamp(14px, 3vw, 28px);
+  z-index: 10;
+  pointer-events: none;
+  font-size: 9px;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  opacity: .62;
+  color: var(--void-ink, #141312);
+}
+html[data-theme="dark"] .void-demo .demo-hint { color: var(--void-bone-dim, #a3b4cc); }
+
+/* ── Low power / reduced motion / print ────────────────────────── */
+html.low-power .void-fog { animation: none; opacity: .9; }
+html.low-power .void-grain { display: none; }
+html.low-power .void-weave { opacity: .4; }
+
+@media (prefers-reduced-motion: reduce) {
+  .void-fog { animation: none !important; }
+  .void-atmos, body > #roomCanvas { transition: none !important; }
+}
+
+@media print {
+  .void-atmos, body > #roomCanvas { display: none !important; }
+}
+
+@media (max-width: 560px) {
+  .void-demo .demo-label { max-width: 62vw; font-size: 8.5px; }
+  .void-demo .demo-label strong { font-size: 10px; }
+  .void-demo .demo-hint { display: none; }
+}

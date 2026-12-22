@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chess — The Fog Board</title>
+  <meta name="description" content="The Fog Board — Atlas's in-house minimax chess engine. Play the CPU at your chosen Elo, share the board in local play, or solve the Sequence of 64 Squares: forks, pins, promotions, smothers and stalemates.">
+  <meta name="theme-color" content="#d6d5d2">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230a1220'/%3E%3Cpath d='M8 2.4a5.6 5.6 0 1 0 0 11.2A4.4 4.4 0 1 1 8 2.4z' fill='%23ece6d8'/%3E%3Ccircle cx='8' cy='8' r='1.7' fill='%23c8102e'/%3E%3C/svg%3E">
+  <script>
+    /* flag weak devices early so heavy decorative layers can be skipped (same contract as index.html) */
+    (function () {
+      try {
+        if ((navigator.connection && navigator.connection.saveData) || (navigator.hardwareConcurrency || 8) <= 2) {
+          document.documentElement.classList.add('low-power');
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="assets/fonts/tentacle.css?v=3">
+  <link rel="stylesheet" href="styles.css?v=3">
+  <link rel="stylesheet" href="void-scene.css?v=3">
+  <link rel="stylesheet" href="birds.css?v=3">
+  <link rel="stylesheet" href="effects.css?v=3">
+  <link rel="stylesheet" href="chess.css?v=1">
+</head>
+<body class="ch-body">
+  <a class="skip-link ch-skip" href="#main-content">Skip to content</a>
+
+  <!-- decorative backdrop layers (all optional; the board never depends on them) -->
+  <canvas id="roomCanvas" aria-hidden="true"></canvas>
+  <div id="atmos" aria-hidden="true">
+    <div class="fog-band f1"></div>
+    <div class="fog-band f2"></div>
+    <div class="fog-band f3"></div>
+    <div class="crimson-moon"></div>
+    <div class="grain"></div>
+    <div class="vignette"></div>
+  </div>
+
+  <header class="ch-top">
+    <a class="ch-brand" href="index.html#hero" aria-label="Atlas — home"><span class="ch-brand-mark" aria-hidden="true">◆</span><span class="ch-brand-text">ATLAS</span></a>
+    <nav class="ch-tabs" aria-label="Primary">
+      <a href="index.html#hero">Home</a>
+      <a href="chess.html" class="is-active ch-tab-chess" aria-current="page"><span class="ch-tab-ico" aria-hidden="true">♞</span>Chess</a>
+      <a href="index.html#projects">Projects</a>
+      <a href="index.html#videos">Videos</a>
+    </nav>
+    <button id="themeToggle" type="button" aria-label="Switch to void fog theme" title="Toggle theme">
+      <svg class="ch-ico ico-moon" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M14 8.53A6 6 0 1 1 7.47 2a4.67 4.67 0 0 0 6.53 6.53z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+      </svg>
+      <svg class="ch-ico ico-sun" viewBox="0 0 16 16" aria-hidden="true">
+        <circle cx="8" cy="8" r="2.9" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M8 1.2v1.7M8 13.1v1.7M1.2 8h1.7M13.1 8h1.7M3.2 3.2l1.2 1.2M11.6 11.6l1.2 1.2M12.8 3.2l-1.2 1.2M4.4 11.6l-1.2 1.2" stroke="currentColor" stroke-width="1.5"/>
+      </svg>
+    </button>
+  </header>
+
+  <main id="main-content" class="ch-main">
+    <section class="ch-head" aria-labelledby="page-title">
+      <p class="ch-kicker">SEFIRAH BOARD · THE SEQUENCE OF 64 SQUARES</p>
+      <h1 id="page-title" class="ch-title">THE FOG BOARD</h1>
+      <p class="ch-lead">An in-house minimax engine, written from scratch in one file: castling, en passant, promotion, threefold, fifty-move. Play the fog at your chosen Elo, share the board on one screen, or walk twelve trials of the Sequence — forks, pins, smothers, promotions, a stalemate study and a king-pawn ending.</p>
+    </section>
+
+    <div class="ch-shell">
+      <!-- ── Left column · modes and controls ─────────────────── -->
+      <aside class="ch-col ch-left" aria-label="Modes and controls">
+        <section class="ch-panel" aria-labelledby="panel-mode">
+          <h2 class="ch-panel-title" id="panel-mode">Trial Mode</h2>
+          <div class="ch-seg" role="group" aria-label="Game mode">
+            <button type="button" class="ch-seg-btn is-on" id="mode-cpu" data-mode="cpu" aria-pressed="true">Vs CPU</button>
+            <button type="button" class="ch-seg-btn" id="mode-local" data-mode="local" aria-pressed="false">Local 2P</button>
+            <button type="button" class="ch-seg-btn" id="mode-puzzle" data-mode="puzzle" aria-pressed="false">Trials</button>
+          </div>
+          <p class="ch-hint" id="mode-note">You play White against the engine. Pick a side or strength below.</p>
+
+          <div class="ch-puzzle-box" id="puzzle-box" hidden>
+            <label class="ch-label" for="puzzle-select">Choose a trial</label>
+            <select id="puzzle-select" class="ch-select"></select>
+            <p class="ch-puzzle-title" id="puzzle-title">—</p>
+            <p class="ch-puzzle-theme" id="puzzle-theme">—</p>
+            <p class="ch-puzzle-goal" id="puzzle-goal">—</p>
+            <p class="ch-puzzle-summary" id="puzzle-summary">—</p>
+            <div class="ch-row">
+              <button type="button" class="ch-btn ch-btn-sm" id="puzzle-prev">‹ Prev</button>
+              <button type="button" class="ch-btn ch-btn-sm" id="puzzle-hint">Hint</button>
+              <button type="button" class="ch-btn ch-btn-sm ch-btn-primary" id="puzzle-next">Next ›</button>
+            </div>
+            <p class="ch-hint ch-puzzle-feedback" id="puzzle-feedback" role="status" aria-live="polite">Press H for a hint.</p>
+          </div>
+        </section>
+
+        <section class="ch-panel" id="opponent-panel" aria-labelledby="panel-opponent">
+          <h2 class="ch-panel-title" id="panel-opponent">Opponent</h2>
+          <label class="ch-label" for="elo-slider">Engine strength — <output id="elo-output" for="elo-slider">1400 · Cloister Knight</output></label>
+          <input type="range" id="elo-slider" class="ch-range" min="600" max="2400" step="100" value="1400" aria-describedby="elo-desc">
+          <div class="ch-row ch-elo-presets" role="group" aria-label="Engine strength presets">
+            <button type="button" class="ch-btn ch-btn-sm" data-elo-preset="800" aria-pressed="false">800 · Apprentice</button>
+            <button type="button" class="ch-btn ch-btn-sm" data-elo-preset="1400" aria-pressed="true">1400 · Knight</button>
+            <button type="button" class="ch-btn ch-btn-sm" data-elo-preset="2000" aria-pressed="false">2000 · Warden</button>
+            <button type="button" class="ch-btn ch-btn-sm" data-elo-preset="2400" aria-pressed="false">2400 · Unblinking</button>
+          </div>
+          <p class="ch-hint" id="elo-desc">600 is a wandering pawn; 2400 is the unblinking. Strength applies on the engine's next move.</p>
+          <div class="ch-seg" role="group" aria-label="Choose your side">
+            <button type="button" class="ch-seg-btn is-on" id="side-w" data-side="w" aria-pressed="true">Play White</button>
+            <button type="button" class="ch-seg-btn" id="side-b" data-side="b" aria-pressed="false">Play Black</button>
+          </div>
+          <p class="ch-hint" id="cpu-note">Changing side starts a new game.</p>
+        </section>
+
+        <section class="ch-panel" aria-labelledby="panel-board">
+          <h2 class="ch-panel-title" id="panel-board">Board &amp; Sound</h2>
+          <div class="ch-seg" role="group" aria-label="Board theme">
+            <button type="button" class="ch-seg-btn is-on" data-board="bone" aria-pressed="true">Bone &amp; Ink</button>
+            <button type="button" class="ch-seg-btn" data-board="ashen" aria-pressed="false">Ashen</button>
+            <button type="button" class="ch-seg-btn" data-board="abyss" aria-pressed="false">Abyss</button>
+          </div>
+          <div class="ch-seg" role="group" aria-label="Board view">
+            <button type="button" class="ch-seg-btn is-on" data-view="2d" aria-pressed="true">Flat 2D</button>
+            <button type="button" class="ch-seg-btn" data-view="3d" aria-pressed="false">Perspective 3D</button>
+          </div>
+          <div class="ch-toggles">
+            <button type="button" class="ch-toggle is-on" id="tog-hints" aria-pressed="true">Legal markers</button>
+            <button type="button" class="ch-toggle is-on" id="tog-coords" aria-pressed="true">Coordinates</button>
+            <button type="button" class="ch-toggle" id="tog-sound" aria-pressed="false">Sound</button>
+            <button type="button" class="ch-toggle is-on" id="tog-ink" aria-pressed="true">Capture ink</button>
+          </div>
+        </section>
+
+        <section class="ch-panel" aria-labelledby="panel-clock">
+          <h2 class="ch-panel-title" id="panel-clock">Clock</h2>
+          <div class="ch-seg" role="group" aria-label="Clock preset">
+            <button type="button" class="ch-seg-btn is-on" data-clock="unlimited" aria-pressed="true">Off</button>
+            <button type="button" class="ch-seg-btn" data-clock="5+0" aria-pressed="false">5+0</button>
+            <button type="button" class="ch-seg-btn" data-clock="10+0" aria-pressed="false">10+0</button>
+            <button type="button" class="ch-seg-btn" data-clock="3+2" aria-pressed="false">3+2</button>
+          </div>
+          <button type="button" class="ch-btn ch-btn-sm" id="clock-pause" aria-pressed="false">Pause clock</button>
+          <p class="ch-hint" id="clock-note">Clocks start after the first move and apply to new games.</p>
+        </section>
+
+        <section class="ch-panel" aria-labelledby="panel-record">
+          <h2 class="ch-panel-title" id="panel-record">Record</h2>
+          <dl class="ch-stats">
+            <div><dt>Games vs CPU</dt><dd id="stat-games">0</dd></div>
+            <div><dt>Wins</dt><dd id="stat-wins">0</dd></div>
+            <div><dt>Losses</dt><dd id="stat-losses">0</dd></div>
+            <div><dt>Draws</dt><dd id="stat-draws">0</dd></div>
+            <div><dt>Win streak</dt><dd id="stat-streak">0</dd></div>
+            <div><dt>Trials solved</dt><dd id="stat-puzzles">0 / 12</dd></div>
+          </dl>
+          <button type="button" class="ch-btn ch-btn-sm" id="stat-reset">Clear record</button>
+        </section>
+      </aside>
+
+      <!-- ── Center column · the board ─────────────────────────── -->
+      <section class="ch-col ch-center" aria-label="Board">
+        <div class="ch-board-area" id="board-area">
+          <div class="ch-clockbar" id="clockbar" hidden>
+            <div class="ch-clock" id="clock-top">
+              <span class="ch-clock-name" id="clock-top-name">Black</span>
+              <span class="ch-clock-time" id="clock-top-time">5:00</span>
+            </div>
+            <div class="ch-clock" id="clock-bottom">
+              <span class="ch-clock-name" id="clock-bottom-name">White</span>
+              <span class="ch-clock-time" id="clock-bottom-time">5:00</span>
+            </div>
+          </div>
+
+          <div class="ch-board-row">
+            <div class="ch-evalbar" id="eval-bar" role="img" aria-label="Evaluation bar: level">
+              <div class="ch-eval-fill" id="eval-fill"></div>
+            </div>
+            <div class="ch-board-wrap" id="board-wrap">
+              <canvas id="board2d" tabindex="0" role="application"
+                aria-label="Chess board"
+                aria-describedby="board-help status-live"></canvas>
+              <div class="ch-toast" id="capture-toast" aria-hidden="true"></div>
+              <div class="ch-review-banner" id="review-banner" hidden>Reviewing history — press End to return to live</div>
+              <div class="ch-promo" id="promo-modal" role="dialog" aria-modal="true" aria-labelledby="promo-title" hidden>
+                <div class="ch-promo-card">
+                  <h3 id="promo-title">Promotion</h3>
+                  <p>Choose the piece that arrives.</p>
+                  <div class="ch-promo-options">
+                    <button type="button" class="ch-promo-btn" data-promo="q" aria-label="Promote to queen">♛</button>
+                    <button type="button" class="ch-promo-btn" data-promo="r" aria-label="Promote to rook">♜</button>
+                    <button type="button" class="ch-promo-btn" data-promo="b" aria-label="Promote to bishop">♝</button>
+                    <button type="button" class="ch-promo-btn" data-promo="n" aria-label="Promote to knight">♞</button>
+                  </div>
+                  <button type="button" class="ch-promo-cancel" id="promo-cancel">Cancel</button>
+                </div>
+              </div>
+              <div class="ch-tarot" id="tarot" hidden aria-hidden="true">
+                <span class="ch-tarot-num" id="tarot-num"></span>
+                <span class="ch-tarot-name" id="tarot-name"></span>
+                <span class="ch-tarot-line" id="tarot-line"></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="ch-caps" aria-label="Captured pieces">
+            <div class="ch-caps-row">
+              <span class="ch-caps-who">White took</span>
+              <span class="ch-caps-list" id="caps-by-white">—</span>
+              <span class="ch-caps-diff" id="caps-diff-white"></span>
+            </div>
+            <div class="ch-caps-row">
+              <span class="ch-caps-who">Black took</span>
+              <span class="ch-caps-list" id="caps-by-black">—</span>
+              <span class="ch-caps-diff" id="caps-diff-black"></span>
+            </div>
+          </div>
+        </div>
+
+        <p class="ch-status" id="status-live" role="status" aria-live="polite" aria-atomic="true">White to move.</p>
+
+        <div class="ch-actions" role="group" aria-label="Game actions">
+          <button type="button" class="ch-btn" id="btn-new" title="New game (N)">New</button>
+          <button type="button" class="ch-btn" id="btn-undo" title="Undo (U)">Undo</button>
+          <button type="button" class="ch-btn" id="btn-flip" title="Flip board (F)">Flip</button>
+          <button type="button" class="ch-btn" id="btn-hint" title="Hint (H)">Hint</button>
+          <button type="button" class="ch-btn" id="btn-resign" title="Resign">Resign</button>
+          <button type="button" class="ch-btn" id="btn-draw" title="Offer a draw">Draw</button>
+        </div>
+
+        <p class="ch-help" id="board-help">Click or tap a piece, then a marked square to move; dragging works too. With the board focused: arrow keys walk a cursor, Enter selects or moves, Escape cancels. Shortcuts: N new game · U undo · F flip · H hint · ← → step through the moves · Home / End jump to the start or the live position.</p>
+      </section>
+
+      <!-- ── Right column · analysis, moves, archive ───────────── -->
+      <aside class="ch-col ch-right" aria-label="Analysis, moves and archive">
+        <section class="ch-panel" aria-labelledby="panel-analysis">
+          <h2 class="ch-panel-title" id="panel-analysis">Analysis</h2>
+          <p class="ch-eval-text" id="eval-text">Evaluation —</p>
+          <p class="ch-pv" id="pv-line">Best line: —</p>
+          <p class="ch-quality" id="quality-line">Make a move to read its verdict.</p>
+          <p class="ch-hint" id="analysis-meta">In-house minimax · piece-square evaluation · alpha-beta + quiescence.</p>
+        </section>
+
+        <section class="ch-panel" aria-labelledby="panel-moves">
+          <h2 class="ch-panel-title" id="panel-moves">Sequence of Moves</h2>
+          <div class="ch-movenav" role="group" aria-label="History navigation">
+            <button type="button" class="ch-nav-btn" id="nav-first" title="First position (Home)" aria-label="First position">|‹</button>
+            <button type="button" class="ch-nav-btn" id="nav-prev" title="Previous move (Left arrow)" aria-label="Previous move">‹</button>
+            <button type="button" class="ch-nav-btn" id="nav-next" title="Next move (Right arrow)" aria-label="Next move">›</button>
+            <button type="button" class="ch-nav-btn" id="nav-last" title="Live position (End)" aria-label="Live position">›|</button>
+          </div>
+          <ol class="ch-moves" id="move-list" aria-label="Moves in this game"></ol>
+          <p class="ch-hint" id="moves-empty">No moves yet — the board is a blank page.</p>
+        </section>
+
+        <section class="ch-panel" aria-labelledby="panel-archive">
+          <h2 class="ch-panel-title" id="panel-archive">Archive</h2>
+          <label class="ch-label" for="pgn-box">PGN</label>
+          <textarea id="pgn-box" class="ch-textarea" rows="5" spellcheck="false" aria-describedby="archive-note" placeholder="Paste a PGN here to load a game…"></textarea>
+          <div class="ch-row">
+            <button type="button" class="ch-btn ch-btn-sm" id="btn-pgn-copy">Copy PGN</button>
+            <button type="button" class="ch-btn ch-btn-sm" id="btn-pgn-download">Download PGN</button>
+            <button type="button" class="ch-btn ch-btn-sm" id="btn-pgn-load">Load PGN</button>
+          </div>
+          <label class="ch-label" for="fen-input">FEN</label>
+          <input id="fen-input" class="ch-input" type="text" spellcheck="false" autocomplete="off" placeholder="Paste a FEN to load a position…">
+          <div class="ch-row">
+            <button type="button" class="ch-btn ch-btn-sm" id="btn-fen-copy">Copy FEN</button>
+            <button type="button" class="ch-btn ch-btn-sm" id="btn-fen-load">Load FEN</button>
+          </div>
+          <p class="ch-hint" id="archive-note">PGN import replays the game in local play; a FEN loads any legal position.</p>
+        </section>
+      </aside>
+    </div>
+
+    <nav class="ch-back" aria-label="Back to the site">
+      <a href="index.html#hero">← Back to the fog</a>
+      <span class="ch-back-note">Chapters I–IV · Sefirah Board</span>
+    </nav>
+  </main>
+
+  <footer class="ch-foot">
+    <p class="ch-foot-mark" aria-hidden="true">♞</p>
+    <p class="ch-foot-note">Engine: in-house minimax — negamax, alpha-beta, quiescence, iterative deepening, piece-square evaluation. No external chess libraries.</p>
+    <p class="ch-foot-note">© 2026 Atlas · Gray Fog Edition · <a href="index.html#hero">Atlas</a></p>
+  </footer>
+
+  <script src="assets/vendor/three.global.js" defer></script>
+  <script src="void-scene.js" defer></script>
+  <script src="birds.js" defer></script>
+  <script src="effects.js" defer></script>
+  <script src="chess-puzzles.js?v=1"></script>
+  <script src="chess.js?v=1"></script>
+</body>
+</html>

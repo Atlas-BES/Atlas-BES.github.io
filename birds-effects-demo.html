@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light" class="js">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Birds + Effects — standalone verification stub</title>
+  <meta name="color-scheme" content="light dark">
+  <link rel="stylesheet" href="birds.css">
+  <link rel="stylesheet" href="effects.css">
+  <style>
+    :root {
+      --bg: #cfcfcf;
+      --panel: #efefef;
+      --panel-2: #dedede;
+      --paper: #cfcfcf;
+      --ink: #0a0a0a;
+      --muted: #4b4b4b;
+      --line: rgba(10, 10, 10, .24);
+      --font-tentacle: 'DejaVu Sans Mono', 'Courier New', monospace;
+      --font-mono: 'DejaVu Sans Mono', 'Courier New', monospace;
+    }
+    html[data-theme="dark"] {
+      --bg: #070707;
+      --panel: #111111;
+      --panel-2: #191919;
+      --paper: #0d0d0d;
+      --ink: #f2f2f2;
+      --muted: #9b9b9b;
+      --line: rgba(245, 245, 245, .22);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 0 0 80px;
+      min-height: 100vh;
+      background: linear-gradient(180deg, var(--bg), var(--bg) 70%, var(--panel));
+      color: var(--ink);
+      font: 16px/1.45 'DejaVu Sans Mono', 'Courier New', monospace;
+      overflow-x: hidden;
+    }
+    .wrap { width: min(1080px, 100% - 40px); margin: 0 auto; }
+    a { color: inherit; }
+    .hero { position: relative; padding: 110px 0 70px; text-align: center; }
+    .hero-name { position: relative; display: inline-block; font-size: clamp(34px, 6vw, 64px); letter-spacing: 6px; margin: 0 0 14px; }
+    .hero-glitch { position: absolute; inset: 0; opacity: .4; clip-path: inset(0 0 55% 0); }
+    .hero-core { position: relative; }
+    .hero-copy { max-width: 560px; margin: 0 auto 22px; color: var(--muted); }
+    .nav-pill { position: relative; display: inline-flex; flex-wrap: wrap; gap: 6px; margin: 16px auto 26px; }
+    .nav-pill a, .nav-pill button, .btn, .chip, .pg {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-height: 38px; padding: 9px 12px; margin: 0;
+      font: 600 11px/1 'DejaVu Sans Mono', monospace; letter-spacing: .4px;
+      color: var(--ink); background: var(--panel);
+      border: 2px solid var(--ink); border-radius: 0;
+      box-shadow: 3px 3px 0 var(--ink);
+      text-decoration: none; cursor: pointer;
+      transition: transform .14s ease, box-shadow .14s ease;
+    }
+    .btn { padding: 12px 18px; }
+    .hero-cta { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+    .marquee { border-top: 2px solid var(--line); border-bottom: 2px solid var(--line); padding: 8px 0; background: var(--panel); }
+    .section { position: relative; padding: 86px 0 20px; }
+    .sec-head { margin-bottom: 26px; }
+    .sec-head h2 { margin: 0 0 8px; font-size: 26px; letter-spacing: 1px; }
+    .sec-head p { margin: 0; color: var(--muted); }
+    .grid { display: grid; gap: 18px; }
+    .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .proj-card, .card, .video-card, .stat, .panel {
+      position: relative;
+      background: var(--panel);
+      border: 2px solid var(--ink);
+      box-shadow: 4px 4px 0 var(--line);
+      padding: 20px 18px;
+      color: var(--ink);
+      text-decoration: none;
+      display: block;
+    }
+    .proj-card h3, .card h3, .video-card b { margin: 0 0 8px; font-size: 15px; letter-spacing: .3px; }
+    .proj-card p, .card p, .video-card span { margin: 0; color: var(--muted); font-size: 13px; }
+    .stat b { display: block; font-size: 30px; line-height: 1; margin-bottom: 6px; }
+    .stat span { font-size: 11px; letter-spacing: .5px; }
+    .tarot-row { display: flex; flex-wrap: wrap; gap: 14px; margin: 0; padding: 0; list-style: none; }
+    .tarot-card {
+      position: relative; width: 132px; height: 168px;
+      display: grid; place-items: center; padding: 12px;
+      background: var(--panel); color: var(--ink);
+      border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--line);
+      font: 600 11px/1.3 'DejaVu Sans Mono', monospace; text-align: center;
+      cursor: pointer; border-radius: 0;
+    }
+    .tarot-card small { display: block; opacity: .65; margin-top: 6px; font-weight: 400; }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .seq-item {
+      display: block; width: 100%; text-align: left; padding: 11px 14px; margin-bottom: 6px;
+      font: 600 11px/1.3 'DejaVu Sans Mono', monospace;
+      background: var(--panel); color: var(--ink); border: 2px solid var(--ink); cursor: pointer;
+    }
+    .footer { position: relative; margin-top: 80px; padding: 36px 0; text-align: center; border-top: 2px solid var(--line); }
+    .footer p { margin: 0 0 6px; font-size: 12px; color: var(--muted); }
+    .hint { font-size: 11px; color: var(--muted); margin-top: 10px; }
+    .js .reveal { opacity: 0; transform: translateY(16px); transition: opacity .5s ease, transform .5s ease; }
+    .js .reveal.in { opacity: 1; transform: none; }
+    @media (max-width: 760px) {
+      .grid-3, .grid-4 { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 520px) {
+      .grid-3, .grid-4 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero" id="hero">
+    <nav class="nav-pill" aria-label="Primary">
+      <a href="#section-1">One</a>
+      <a href="#section-2">Two</a>
+      <a href="#section-3">Three</a>
+      <a href="index.html" id="to-index">Index</a>
+      <button type="button" id="demoTheme" aria-label="Toggle theme">Theme</button>
+    </nav>
+    <div class="hero-inner">
+      <h1 class="hero-name" data-text="ATLAS" aria-label="ATLAS">
+        <span class="hero-glitch" aria-hidden="true">ATLAS</span>
+        <span class="hero-core" aria-hidden="true">ATLAS</span>
+      </h1>
+      <p class="hero-copy reveal">Monochrome birds and dopamine effects — standalone stub. Buttons, cards, tarot, counters, reveal, marquee and anchors all wired without the main site.</p>
+      <div class="hero-cta reveal">
+        <a class="btn" href="#section-1">Descend</a>
+        <button class="btn" type="button" data-scroll-top>Top</button>
+      </div>
+      <p class="hint reveal">Try: click an owl/crow · click cards/chips · scroll · press Ctrl+Shift+B or type <b>crow</b></p>
+    </div>
+  </header>
+
+  <div class="marquee" aria-label="Marquee slot"></div>
+
+  <main id="main-content">
+    <section class="section" id="section-1" aria-labelledby="s1-title">
+      <div class="wrap">
+        <header class="sec-head reveal">
+          <h2 id="s1-title">Cards, tilt &amp; glare</h2>
+          <p>Hover with a fine pointer: 3D tilt, shimmer sweep, magnetic controls, ink cursor + tendrils.</p>
+        </header>
+        <div class="grid grid-3">
+          <a class="proj-card reveal" href="#section-2">
+            <h3>Monochrome birds</h3>
+            <p>Crows in small groups, silent owls, darting sparrows, drifting feathers.</p>
+          </a>
+          <a class="proj-card reveal" href="#section-3">
+            <h3>Dopamine layer</h3>
+            <p>Ripples, particles, reward words, tarot whispers and the Sequence rail.</p>
+          </a>
+          <article class="card reveal">
+            <h3>Generic card</h3>
+            <p>Tests the .card tilt hook and a corner crow ornament.</p>
+          </article>
+        </div>
+        <div class="chip-row reveal">
+          <button type="button" class="chip">New Game</button>
+          <button type="button" class="chip">Flip Board</button>
+          <button type="button" class="chip">Hints</button>
+          <button type="button" class="chip">400</button>
+        </div>
+        <nav class="pager reveal" aria-label="Pager">
+          <a class="pg" href="#hero">Back</a>
+          <a class="pg" href="#section-2">Next section</a>
+        </nav>
+      </div>
+    </section>
+
+    <section class="section" id="section-2" aria-labelledby="s2-title">
+      <div class="wrap">
+        <header class="sec-head reveal">
+          <h2 id="s2-title">Counters &amp; tarot</h2>
+          <p>Numbers animate on value change; tarot cards whisper a toast on click.</p>
+        </header>
+        <div class="grid grid-4">
+          <article class="stat reveal"><b id="s-repos" data-count>—</b><span>REPOSITORIES</span></article>
+          <article class="stat reveal"><b id="s-commits" data-count>—</b><span>COMMITS</span></article>
+          <article class="stat reveal"><b id="s-stars" data-count>—</b><span>STARS</span></article>
+          <article class="stat reveal"><b id="s-followers" data-count>—</b><span>FOLLOWERS</span></article>
+        </div>
+        <p class="hint">Hero counters: <span id="m-repos">—</span> repos · <span id="m-stars">—</span> stars · <span id="m-followers">—</span> followers</p>
+        <ul class="tarot-row reveal" aria-label="Tarot cards">
+          <li><button type="button" class="tarot-card" data-tarot="The Fool">The Fool<small>0</small></button></li>
+          <li><button type="button" class="tarot-card" data-tarot="The Magician">The Magician<small>I</small></button></li>
+          <li><button type="button" class="tarot-card" data-tarot="The Hanged Man">The Hanged Man<small>XII</small></button></li>
+          <li><button type="button" class="tarot-card" data-tarot="Death">Death<small>XIII</small></button></li>
+          <li><button type="button" class="tarot-card" data-tarot="The Star">The Star<small>XVII</small></button></li>
+          <li><button type="button" class="tarot-card" data-tarot="The Moon">The Moon<small>XVIII</small></button></li>
+          <li><button type="button" class="tarot-card" data-tarot="Wheel of Fortune">Wheel of Fortune<small>X</small></button></li>
+          <li><button type="button" class="tarot-card" data-tarot="The Hermit">The Hermit<small>IX</small></button></li>
+          <li><button type="button" class="tarot-card" data-tarot="The Tower">The Tower<small>XVI</small></button></li>
+          <li><button type="button" class="tarot-card" data-tarot="Judgement">Judgement<small>XX</small></button></li>
+        </ul>
+        <div class="chip-row reveal">
+          <button type="button" class="chip" id="demoNumbers">Change numbers</button>
+          <button type="button" class="chip" id="demoBurst">Bird burst</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="section-3" aria-labelledby="s3-title">
+      <div class="wrap">
+        <header class="sec-head reveal">
+          <h2 id="s3-title">Sequence &amp; videos</h2>
+          <p>Click a rung for a “Sequence +1” reward, scroll to climb the right-hand rail.</p>
+        </header>
+        <div class="reveal">
+          <button class="seq-item" type="button" data-sequence="mortal" data-seq="0">I · Mortal</button>
+          <button class="seq-item" type="button" data-sequence="seer" data-seq="2">III · Seer</button>
+          <button class="seq-item" type="button" data-sequence="the-fool" data-seq="10">XI · The Fool</button>
+        </div>
+        <div class="grid grid-3" style="margin-top:20px">
+          <a class="video-card reveal" href="#section-1"><b>Full Channel</b><span>Video card tilt + crow.</span></a>
+          <a class="video-card reveal" href="#section-2"><b>Latest Uploads</b><span>Second video card.</span></a>
+          <a class="video-card reveal" href="#section-3"><b>Playlists</b><span>Third video card.</span></a>
+        </div>
+        <nav class="pager reveal" aria-label="Pager">
+          <a class="pg" href="#section-2">Back</a>
+          <a class="pg" href="#hero">Top</a>
+        </nav>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p><b>ATLAS</b> — birds &amp; effects verification stub</p>
+    <p>Link for transition check: <a href="index.html" id="to-index-footer">index.html</a></p>
+  </footer>
+
+  <script src="birds.js" defer></script>
+  <script src="effects.js" defer></script>
+  <script>
+    (function () {
+      var root = document.documentElement;
+      var btn = document.getElementById('demoTheme');
+      if (btn) btn.addEventListener('click', function () {
+        var next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+        root.dataset.theme = next;
+        try { window.dispatchEvent(new CustomEvent('atlas-theme', { detail: { theme: next } })); } catch (e) {}
+      });
+      var round = 0;
+      function setNumbers() {
+        round++;
+        var sets = [
+          { repos: 12, commits: 148, stars: 27, followers: 9 },
+          { repos: 14, commits: 160, stars: 31, followers: 11 },
+          { repos: 21, commits: 190, stars: 48, followers: 16 }
+        ];
+        var s = sets[(round - 1) % sets.length];
+        var pairs = [
+          ['s-repos', s.repos], ['s-commits', s.commits], ['s-stars', s.stars], ['s-followers', s.followers],
+          ['m-repos', s.repos], ['m-stars', s.stars], ['m-followers', s.followers]
+        ];
+        pairs.forEach(function (p) {
+          var el = document.getElementById(p[0]);
+          if (el) el.textContent = String(p[1]);
+        });
+      }
+      window.demoSetNumbers = setNumbers;
+      var nb = document.getElementById('demoNumbers');
+      if (nb) nb.addEventListener('click', setNumbers);
+      var bb = document.getElementById('demoBurst');
+      if (bb) bb.addEventListener('click', function () {
+        if (window.AtlasBirds) window.AtlasBirds.burst(window.innerWidth * 0.5, window.innerHeight * 0.4);
+      });
+      setTimeout(setNumbers, 900);
+    })();
+  </script>
+</body>
+</html>

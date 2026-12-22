@@ -1,0 +1,1482 @@
+/* ══════════════════════════════════════════════════════════════════
+   ATLAS — DOPAMINE EFFECTS
+   Self-bootstrapping, zero-dependency, file:// + static-server safe.
+   Ink cursor + tendril trail, click ripples/particles/reward words,
+   3D tilt + glare, magnetic controls, reveal stagger, Sequence rail,
+   progress fallback, section fog wipes, tarot whisper toasts,
+   animated number counters, page-transition curtain, hero flourish,
+   focus glow and smooth anchors.
+
+   Public API: window.AtlasEffects = { showTarot(key), refresh() }
+   ══════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+
+  if (window.__atlasEffects) return;
+
+  var doc = document;
+  var root = doc.documentElement;
+  var TAU = Math.PI * 2;
+
+  /* ── helpers ──────────────────────────────────────────────────── */
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function rand(a, b) { return a + Math.random() * (b - a); }
+  function onMedia(mq, fn) {
+    if (!mq) return;
+    if (mq.addEventListener) mq.addEventListener('change', fn);
+    else if (mq.addListener) mq.addListener(fn);
+  }
+  function setRootClass(name, on) {
+    if (root.classList.contains(name) === !!on) return;
+    root.classList.toggle(name, !!on);
+  }
+  function isEditable(el) {
+    return !!(el && el.closest && el.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]'));
+  }
+
+  /* Inject effects.css when the page only loaded effects.js. */
+  function ensureCss() {
+    if (doc.querySelector('link[data-atlas-effects-css], link[href*="effects.css"]')) return;
+    var src = '';
+    try {
+      if (doc.currentScript && doc.currentScript.src) src = doc.currentScript.src;
+      else {
+        var s = doc.querySelector('script[src*="effects.js"]');
+        if (s) src = s.src;
+      }
+    } catch (e) {}
+    if (!src) return;
+    var link = doc.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = new URL('effects.css', src).href;
+    link.setAttribute('data-atlas-effects-css', '');
+    (doc.head || root).appendChild(link);
+  }
+  ensureCss();
+
+  var reducedQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  var fineQuery = window.matchMedia ? window.matchMedia('(hover: hover) and (pointer: fine)') : null;
+
+  var SEQUENCE_STAGES = [
+    'Mortal', 'Spectator', 'Seer', 'Clown', 'Magician', 'Faceless',
+    'Marionettist', 'Bizarro Sorcerer', 'Scholar of Yore',
+    'Attendant of Mysteries', 'The Fool'
+  ];
+
+  var TAROT_DECK = [
+    { key: 'the-fool', num: '0', name: 'The Fool', sigil: '✦', aph: 'Begin before the path agrees to exist.' },
+    { key: 'the-magician', num: 'I', name: 'The Magician', sigil: '✧', aph: 'Attention is the first act of creation.' },
+    { key: 'the-hanged-man', num: 'XII', name: 'The Hanged Man', sigil: '⊥', aph: 'What waits in stillness is not lost.' },
+    { key: 'death', num: 'XIII', name: 'Death', sigil: '◈', aph: 'Every ending is a door with no latch.' },
+    { key: 'the-star', num: 'XVII', name: 'The Star', sigil: '★', aph: 'Hope is a small light that refuses instruction.' },
+    { key: 'the-moon', num: 'XVIII', name: 'The Moon', sigil: '☾', aph: 'Not every shadow is a warning; some are a way.' },
+    { key: 'wheel-of-fortune', num: 'X', name: 'Wheel of Fortune', sigil: '◎', aph: 'The wheel remembers no one — turn anyway.' },
+    { key: 'the-hermit', num: 'IX', name: 'The Hermit', sigil: '⌂', aph: 'Carry your own lantern; the fog asks no questions.' },
+    { key: 'the-tower', num: 'XVI', name: 'The Tower', sigil: '▲', aph: 'When the roof falls, look up: the sky was always there.' },
+    { key: 'judgement', num: 'XX', name: 'Judgement', sigil: '✺', aph: 'Rise, not because you were called, but because you heard.' }
+  ];
+
+  var REWARDS = ['✦', 'Insight', '✧', 'Fog wisp', '✦', 'Sequence +1'];
+  var TILT_SEL = [
+    '.proj-card', '.stat', '.tarot-card', '.video-card', '.card',
+    '.proj', '.vid', '[data-tilt]', '.teaser'
+  ].join(',');
+  var MAGNET_SEL = [
+    '.chip', 'button', '.nav-pill a', '.tarot-card',
+    '.site-nav a', '.btn', '.pg', '.seq-item'
+  ].join(',');
+  var INTERACTIVE_SEL = [
+    'a', 'button', '.chip', '.tarot-card', '.proj', '.vid', '.card',
+    '.pg', '.seq-item', '.btn', '[role="button"]'
+  ].join(',');
+  var COUNTER_SEL = [
+    '#s-repos', '#s-commits', '#s-stars', '#s-followers',
+    '#m-repos', '#m-stars', '#m-followers',
+    '#m-repos-2', '#m-stars-2', '#m-followers-2',
+    '[data-count]'
+  ].join(',');
+
+  /* ── state ────────────────────────────────────────────────────── */
+  var state = {
+    booted: false,
+    reduced: false, lowPower: false, rich: false, fine: false,
+    canvas: null, ctx: null, w: 1, h: 1, dpr: 1,
+    ink: '#0a0a0a', panel: '#efefef', bg: '#cfcfcf',
+    pointer: { x: -9999, y: -9999, active: false },
+    cur: { x: 0, y: 0, tx: 0, ty: 0, visible: false, lastMove: 0, ltx: 0, lty: 0 },
+    trail: [],
+    particles: [], ripples: [],
+    raf: 0, running: false, lastFrame: 0, dirty: true,
+    scrollDirty: true, ratio: 0, lastRatioSent: -1, activeStage: -1, pageIdle: false,
+    lastMilestone: -1, milestonesFired: [false, false, false, false], lastToastAt: 0, toastTimer: 0,
+    tarotPick: 0, tarotOrder: [],
+    rewardIdx: 0, lastRewardAt: 0,
+    transitionBusy: false,
+    progressEl: null, railEl: null, railStages: [], railFill: null,
+    tarotEl: null, curtainEl: null, fogEl: null,
+    heroEl: null, heroName: null, heroScanEl: null, heroScanTimer: 0,
+    heroRect: null, heroRectDirty: true, heroVisible: true,
+    spot: { x: 0, y: 0, tx: 0, ty: 0, active: false, was: false },
+    tiltEl: null, tiltGlare: null,
+    magnetItems: [], magnetStates: typeof WeakMap === 'function' ? new WeakMap() : null,
+    counterMap: null, counterAnims: [],
+    lastFogAt: 0
+  };
+
+  /* ── flags ────────────────────────────────────────────────────── */
+  function readFlags() {
+    state.reduced = !!(reducedQuery && reducedQuery.matches);
+    state.lowPower = root.classList.contains('low-power') ||
+      !!(navigator.connection && navigator.connection.saveData);
+    state.rich = !state.reduced && !state.lowPower;
+    state.fine = !!(fineQuery && fineQuery.matches);
+  }
+
+  function applyModeClasses() {
+    setRootClass('dopa-effects', true);
+    setRootClass('dopa-rich', state.rich);
+    if (!(state.rich && state.fine)) {
+      setRootClass('dopa-cursor', false);
+      state.cur.visible = false;
+      state.trail.length = 0;
+    }
+    if (!state.rich) {
+      state.particles.length = 0;
+      state.ripples.length = 0;
+      clearMagnets();
+      resetTilt();
+      if (state.heroEl) state.heroEl.classList.remove('dopa-spot-on');
+    } else if (!state.fine) {
+      clearMagnets();
+      resetTilt();
+      if (state.heroEl) state.heroEl.classList.remove('dopa-spot-on');
+    }
+  }
+
+  function readColors() {
+    try {
+      var cs = getComputedStyle(root);
+      var ink = (cs.getPropertyValue('--ink') || '').trim();
+      var panel = (cs.getPropertyValue('--panel') || '').trim();
+      var bg = (cs.getPropertyValue('--bg') || '').trim();
+      var dark = root.dataset.theme === 'dark';
+      state.ink = ink || (dark ? '#f2f2f2' : '#0a0a0a');
+      state.panel = panel || (dark ? '#111111' : '#efefef');
+      state.bg = bg || (dark ? '#070707' : '#cfcfcf');
+    } catch (e) {}
+  }
+
+  /* ── loop ─────────────────────────────────────────────────────── */
+  function wake() {
+    state.dirty = true;
+    if (!state.running && !document.hidden) {
+      state.running = true;
+      state.lastFrame = 0;
+      state.raf = requestAnimationFrame(loop);
+    }
+  }
+
+  function loop(now) {
+    state.raf = 0;
+    if (!state.running || document.hidden) { state.running = false; return; }
+    var fps = state.lowPower ? 24 : (state.fine && state.rich ? 60 : 40);
+    var interval = 1000 / fps;
+    if (state.lastFrame && now - state.lastFrame < interval - 1) {
+      state.raf = requestAnimationFrame(loop);
+      return;
+    }
+    if (!state.lastFrame) state.lastFrame = now - 16.8;
+    var dt = Math.min((now - state.lastFrame) / 1000, 0.08);
+    state.lastFrame = now;
+    var active = step(now, dt);
+    if (active) {
+      state.raf = requestAnimationFrame(loop);
+    } else {
+      state.running = false;
+      state.lastFrame = 0;
+    }
+  }
+
+  function step(now, dt) {
+    var need = state.dirty;
+    state.dirty = false;
+
+    if (state.scrollDirty) {
+      state.scrollDirty = false;
+      processScroll(now);
+    }
+
+    var countersActive = updateCounters(now);
+    var fxActive = false, magActive = false, spotActive = false;
+
+    if (state.rich) {
+      fxActive = updateFx(now, dt);
+      if (state.fine) magActive = updateMagnets(dt);
+      spotActive = updateSpot(dt);
+      if (state.ctx) drawFx(now);
+    }
+    return need || countersActive || fxActive || magActive || spotActive;
+  }
+
+  function resizeCanvas() {
+    state.w = Math.max(1, window.innerWidth || root.clientWidth || 1);
+    state.h = Math.max(1, window.innerHeight || root.clientHeight || 1);
+    state.dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+    if (state.canvas) {
+      state.canvas.width = Math.round(state.w * state.dpr);
+      state.canvas.height = Math.round(state.h * state.dpr);
+    }
+  }
+
+  /* ── DOM creation ─────────────────────────────────────────────── */
+  function el(tag, className, id) {
+    var n = doc.createElement(tag);
+    if (className) n.className = className;
+    if (id) n.id = id;
+    n.setAttribute('aria-hidden', 'true');
+    return n;
+  }
+
+  function createProgress() {
+    if (state.progressEl || doc.getElementById('pbar')) return;
+    var p = el('div', 'dopa-progress');
+    p.setAttribute('role', 'presentation');
+    doc.body.appendChild(p);
+    state.progressEl = p;
+  }
+
+  function createRail() {
+    var rail = el('div', 'dopa-rail', 'dopaRail');
+    rail.innerHTML = '<span class="dopa-rail-title">SEQUENCE</span>' +
+      '<span class="dopa-rail-fill" aria-hidden="true"></span>' +
+      '<ol class="dopa-rail-list">' +
+      SEQUENCE_STAGES.map(function (name, i) {
+        return '<li class="dopa-rail-stage" data-stage="' + i + '">' +
+          '<span class="dopa-rail-name">' + name + '</span>' +
+          '<span class="dopa-rail-dot" aria-hidden="true"></span>' +
+        '</li>';
+      }).join('') +
+      '</ol>';
+    doc.body.appendChild(rail);
+    state.railEl = rail;
+    state.railFill = rail.querySelector('.dopa-rail-fill');
+    state.railStages = Array.prototype.slice.call(rail.querySelectorAll('.dopa-rail-stage'));
+  }
+
+  function createTarot() {
+    var t = el('div', 'dopa-tarot', 'dopaTarot');
+    t.removeAttribute('aria-hidden');
+    t.setAttribute('role', 'status');
+    t.setAttribute('aria-live', 'polite');
+    t.setAttribute('aria-atomic', 'true');
+    t.innerHTML =
+      '<div class="dopa-tarot-inner">' +
+        '<div class="dopa-tarot-face dopa-tarot-front">' +
+          '<span class="dopa-tarot-num">0</span>' +
+          '<span class="dopa-tarot-name">The Fool</span>' +
+          '<span class="dopa-tarot-aph">Begin before the path agrees to exist.</span>' +
+        '</div>' +
+        '<div class="dopa-tarot-face dopa-tarot-back" aria-hidden="true">' +
+          '<span class="dopa-tarot-sigil">✦</span>' +
+          '<span class="dopa-tarot-backtext">THE TAROT CLUB</span>' +
+        '</div>' +
+      '</div>';
+    doc.body.appendChild(t);
+    state.tarotEl = t;
+  }
+
+  function createCurtain() {
+    var c = el('div', 'dopa-curtain', 'dopaCurtain');
+    doc.body.appendChild(c);
+    state.curtainEl = c;
+  }
+
+  function createFogWipe() {
+    var f = el('div', 'dopa-fog-wipe');
+    doc.body.appendChild(f);
+    state.fogEl = f;
+  }
+
+  function createHeroFlourish() {
+    state.heroEl = doc.querySelector('#hero, .hero');
+    state.heroName = doc.querySelector('.hero-name');
+    if (state.heroEl && !state.heroEl.querySelector(':scope > .dopa-hero-spot')) {
+      var spot = el('div', 'dopa-hero-spot');
+      state.heroEl.insertBefore(spot, state.heroEl.firstChild);
+    }
+    if (state.heroName && !state.heroName.querySelector('.dopa-hero-scan')) {
+      var scan = el('span', 'dopa-hero-scan');
+      state.heroName.appendChild(scan);
+      state.heroScanEl = scan;
+    }
+  }
+
+  function enhanceMarquee(scope) {
+    var slots = (scope || doc).querySelectorAll('.marquee');
+    for (var i = 0; i < slots.length; i++) {
+      var slot = slots[i];
+      if (slot.querySelector('.dopa-marquee')) continue;
+      if (slot.textContent.trim()) continue;
+      var words = ['Above the gray fog', 'The line goes on', 'Praise the Fool', 'Sequence +1', 'The fog does not lift', 'Keep walking', 'Insight', 'Attend the mysteries'];
+      var group = words.map(function (w) { return '<span>' + w + '</span>'; }).join('<span aria-hidden="true">◆</span>');
+      var wrap = doc.createElement('div');
+      wrap.className = 'dopa-marquee';
+      wrap.setAttribute('aria-hidden', 'true');
+      wrap.innerHTML = '<div class="dopa-marquee-track"><span class="dopa-marquee-group">' + group + '</span><span class="dopa-marquee-group" aria-hidden="true">' + group + '</span></div>';
+      slot.appendChild(wrap);
+    }
+  }
+
+  function ensureFxDom() {
+    var canvas = doc.getElementById('dopaFxCanvas');
+    if (!canvas) {
+      canvas = el('canvas', null, 'dopaFxCanvas');
+      doc.body.appendChild(canvas);
+    }
+    state.canvas = canvas;
+    try { state.ctx = canvas.getContext('2d'); } catch (e) { state.ctx = null; }
+
+    if (!doc.getElementById('pbar')) createProgress();
+    createRail();
+    createTarot();
+    createCurtain();
+    createFogWipe();
+    createHeroFlourish();
+    enhanceMarquee(doc);
+    resizeCanvas();
+  }
+
+  /* ── reveal stagger (pairs with app.js, idempotent) ───────────── */
+  var revealObserver = null;
+
+  function initReveal() {
+    if ('IntersectionObserver' in window) {
+      revealObserver = new IntersectionObserver(function (entries) {
+        for (var i = 0; i < entries.length; i++) {
+          var en = entries[i];
+          if (!en.isIntersecting) continue;
+          en.target.classList.add('in');
+          try { revealObserver.unobserve(en.target); } catch (e) {}
+        }
+      }, { threshold: 0.07, rootMargin: '0px 0px -5% 0px' });
+    }
+    assignStagger(doc);
+  }
+
+  function assignStagger(scope) {
+    var els = (scope || doc).querySelectorAll('.reveal');
+    for (var i = 0; i < els.length; i++) {
+      var node = els[i];
+      if (node.dataset.dopaStagger === '1') continue;
+      node.dataset.dopaStagger = '1';
+      if (!node.style.transitionDelay && !node.style.getPropertyValue('--rd')) {
+        var idx = 0;
+        var parent = node.parentElement;
+        if (parent) {
+          var sibs = parent.children;
+          for (var j = 0; j < sibs.length; j++) {
+            if (sibs[j] === node) break;
+            if (sibs[j].classList && sibs[j].classList.contains('reveal')) idx++;
+          }
+        }
+        var delay = (Math.min(idx, 6) * 55) + 'ms';
+        node.style.setProperty('--rd', delay);
+        node.style.setProperty('--dopa-reveal-delay', delay);
+      }
+      if (state.reduced || !revealObserver) {
+        node.classList.add('in');
+      } else {
+        try { revealObserver.observe(node); } catch (e) {}
+      }
+    }
+  }
+
+  /* ── number counters ─────────────────────────────────────────── */
+  function parseCount(raw) {
+    if (!raw) return null;
+    var m = /^([^\d-]*?)(-?[\d,]+(?:\.\d+)?)(.*)$/.exec(raw);
+    if (!m) return null;
+    var num = Number(m[2].replace(/,/g, ''));
+    if (!isFinite(num)) return null;
+    var dec = (m[2].split('.')[1] || '').length;
+    return { raw: raw, prefix: m[1] || '', suffix: m[3] || '', num: num, decimals: dec, grouped: /,/.test(m[2]) };
+  }
+
+  function formatCount(p, value) {
+    var v = p.decimals ? Number(value.toFixed(p.decimals)) : Math.round(value);
+    var s;
+    if (p.grouped || Math.abs(v) >= 1000) {
+      s = v.toLocaleString('en-US', { minimumFractionDigits: p.decimals, maximumFractionDigits: p.decimals });
+    } else {
+      s = p.decimals ? v.toFixed(p.decimals) : String(v);
+    }
+    return p.prefix + s + p.suffix;
+  }
+
+  function initCounters() {
+    if (!state.counterMap) state.counterMap = new WeakMap();
+    var els = doc.querySelectorAll(COUNTER_SEL);
+    for (var i = 0; i < els.length; i++) {
+      var node = els[i];
+      if (node.dataset.dopaCountBound === '1') continue;
+      node.dataset.dopaCountBound = '1';
+      var st = { lastNum: null, selfText: '', selfAt: 0, anim: null };
+      state.counterMap.set(node, st);
+      (function (target, stateObj) {
+        try {
+          var mo = new MutationObserver(function () { onCounterText(target, stateObj); });
+          mo.observe(target, { characterData: true, childList: true, subtree: true });
+        } catch (e) {}
+      })(node, st);
+    }
+  }
+
+  function onCounterText(node, st) {
+    var raw = (node.textContent || '').trim();
+    if (st.selfText && raw === st.selfText && performance.now() - st.selfAt < 300) return;
+    var parsed = parseCount(raw);
+    if (!parsed) {
+      if (st.anim) {
+        st.anim.cancelled = true;
+        st.anim = null;
+      }
+      st.lastNum = null;
+      return;
+    }
+    if (state.reduced || state.lowPower) {
+      /* keep the exact final value untouched */
+      if (st.anim) { st.anim.cancelled = true; st.anim = null; }
+      st.lastNum = parsed.num;
+      return;
+    }
+    st.anim = {
+      el: node, st: st, parsed: parsed,
+      from: st.lastNum == null ? 0 : st.lastNum,
+      to: parsed.num,
+      start: performance.now(),
+      dur: 760,
+      cancelled: false
+    };
+    if (state.counterAnims.indexOf(st.anim) === -1) state.counterAnims.push(st.anim);
+    wake();
+  }
+
+  function updateCounters(now) {
+    if (!state.counterAnims.length) return false;
+    for (var i = state.counterAnims.length - 1; i >= 0; i--) {
+      var a = state.counterAnims[i];
+      if (a.cancelled) { state.counterAnims.splice(i, 1); continue; }
+      var t = clamp((now - a.start) / a.dur, 0, 1);
+      var eased = 1 - Math.pow(1 - t, 3);
+      var val = a.from + (a.to - a.from) * eased;
+      if (t >= 1) {
+        state.counterAnims.splice(i, 1);
+        a.st.anim = null;
+        a.st.lastNum = a.to;
+        a.st.selfText = a.parsed.raw;
+        a.st.selfAt = performance.now();
+        if (a.el.textContent !== a.parsed.raw) a.el.textContent = a.parsed.raw;
+      } else {
+        var txt = formatCount(a.parsed, val);
+        a.st.lastNum = val;
+        a.st.selfText = txt;
+        a.st.selfAt = performance.now();
+        if (a.el.textContent !== txt) a.el.textContent = txt;
+      }
+    }
+    return state.counterAnims.length > 0;
+  }
+
+  /* ── scroll: progress, rail, milestones ──────────────────────── */
+  function createRailStageClasses(idx) {
+    for (var i = 0; i < state.railStages.length; i++) {
+      var li = state.railStages[i];
+      li.classList.toggle('is-passed', i < idx);
+      li.classList.toggle('is-active', i === idx);
+    }
+  }
+
+  function processScroll(now) {
+    var y = window.scrollY || window.pageYOffset || 0;
+    var max = Math.max(1, root.scrollHeight - window.innerHeight);
+    var idle = root.scrollHeight <= window.innerHeight + 12;
+    var ratio = idle ? 0 : clamp(y / max, 0, 1);
+    state.ratio = ratio;
+
+    /* progress fallback: only when the page has no #pbar */
+    var pbar = doc.getElementById('pbar');
+    if (pbar) {
+      if (state.progressEl) { state.progressEl.remove(); state.progressEl = null; }
+    } else if (!state.progressEl) {
+      createProgress();
+    }
+    if (state.progressEl) {
+      state.progressEl.style.setProperty('--dopa-progress', ratio.toFixed(4));
+      state.progressEl.classList.toggle('is-idle', idle);
+    }
+
+    if (state.railEl) {
+      state.railEl.classList.toggle('is-idle', idle);
+      if (ratio !== state.lastRatioSent) {
+        state.lastRatioSent = ratio;
+        if (state.railFill) state.railFill.style.transform = 'scaleY(' + ratio.toFixed(4) + ')';
+      }
+      var idx = idle ? 0 : Math.min(SEQUENCE_STAGES.length - 1, Math.floor(ratio * SEQUENCE_STAGES.length));
+      if (idx !== state.activeStage) {
+        state.activeStage = idx;
+        createRailStageClasses(idx);
+      }
+    }
+
+    /* tarot whispers at scroll milestones */
+    var marks = [0.2, 0.44, 0.7, 0.93];
+    if (!idle && !state.reduced) {
+      for (var m = marks.length - 1; m >= 0; m--) {
+        if (ratio >= marks[m] && !state.milestonesFired[m]) {
+          for (var k = 0; k <= m; k++) state.milestonesFired[k] = true;
+          if (now - state.lastToastAt > 1800 && !state.transitionBusy) {
+            showTarot(nextTarot(), { origin: 'scroll' });
+          }
+          break;
+        }
+      }
+    }
+
+    state.heroRectDirty = true;
+    refreshHeroRect();
+    refreshMagnetRects();
+    if (state.tiltEl) resetTilt();
+  }
+
+  /* ── hero spotlight + scan pulse ─────────────────────────────── */
+  function refreshHeroRect() {
+    if (!state.heroEl) return;
+    state.heroRect = state.heroEl.getBoundingClientRect();
+    state.heroRectDirty = false;
+  }
+
+  function updateSpot(dt) {
+    var s = state.spot;
+    if (!state.fine || !state.heroEl || !state.heroRect) return false;
+    var p = state.pointer;
+    var r = state.heroRect;
+    var inside = !!(p.active && r.width > 1 && p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom);
+    if (inside) {
+      s.tx = p.x - r.left;
+      s.ty = p.y - r.top;
+      if (!s.was) { s.x = s.tx; s.y = s.ty; }
+    }
+    if (inside !== s.active) {
+      s.active = inside;
+      state.heroEl.classList.toggle('dopa-spot-on', inside);
+    }
+    s.was = inside;
+    if (!inside) return false;
+    var k = Math.min(1, dt * 9);
+    var nx = s.x + (s.tx - s.x) * k;
+    var ny = s.y + (s.ty - s.y) * k;
+    var moving = Math.abs(nx - s.x) > 0.15 || Math.abs(ny - s.y) > 0.15;
+    s.x = nx; s.y = ny;
+    state.heroEl.style.setProperty('--dopa-spot-x', nx.toFixed(1) + 'px');
+    state.heroEl.style.setProperty('--dopa-spot-y', ny.toFixed(1) + 'px');
+    return moving;
+  }
+
+  function initHeroScan() {
+    if (!state.heroName || state.heroScanTimer) return;
+    if ('IntersectionObserver' in window && state.heroEl) {
+      try {
+        new IntersectionObserver(function (entries) {
+          state.heroVisible = !!entries[0].isIntersecting;
+        }, { rootMargin: '80px' }).observe(state.heroEl);
+      } catch (e) {}
+    }
+    function pulse() {
+      if (state.reduced || state.lowPower || document.hidden || !state.heroVisible) return;
+      var hn = state.heroName;
+      if (!hn || !hn.offsetParent) return;
+      hn.classList.remove('dopa-scanning');
+      void hn.offsetWidth;
+      hn.classList.add('dopa-scanning');
+      setTimeout(function () { hn.classList.remove('dopa-scanning'); }, 780);
+    }
+    setTimeout(pulse, 1400);
+    state.heroScanTimer = setInterval(pulse, 7200);
+  }
+
+  /* ── tilt + glare ────────────────────────────────────────────── */
+  function ensureGlare(card) {
+    if (getComputedStyle(card).position === 'static') card.classList.add('dopa-tilt-host');
+    card.classList.add('dopa-tiltable');
+    var glare = card.querySelector(':scope > .dopa-glare');
+    if (!glare) {
+      glare = doc.createElement('span');
+      glare.className = 'dopa-glare';
+      glare.setAttribute('aria-hidden', 'true');
+      card.appendChild(glare);
+    }
+    return glare;
+  }
+
+  function resetTilt() {
+    var card = state.tiltEl;
+    if (!card) return;
+    card.classList.remove('dopa-tilting');
+    card.style.transform = '';
+    state.tiltEl = null;
+    state.tiltGlare = null;
+  }
+
+  function updateTilt(e) {
+    if (!state.rich || !state.fine || state.reduced) return;
+    var target = e.target;
+    var card = target && target.closest ? target.closest(TILT_SEL) : null;
+    if (card && card.classList.contains('reveal') && !card.classList.contains('in')) card = null;
+    if (card === state.tiltEl) {
+      if (!card) return;
+    } else {
+      if (state.tiltEl && state.tiltEl !== card) resetTilt();
+      if (!card) return;
+      state.tiltEl = card;
+      state.tiltGlare = ensureGlare(card);
+      card.classList.add('dopa-tilting');
+    }
+    if (!card) return;
+    var r = card.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) return;
+    var px = clamp((e.clientX - r.left) / r.width, 0, 1);
+    var py = clamp((e.clientY - r.top) / r.height, 0, 1);
+    var max = card.matches('.tarot-card, .stat') ? 4.4 : 6.6;
+    var rx = (-(py - 0.5) * max).toFixed(2);
+    var ry = ((px - 0.5) * max).toFixed(2);
+    card.style.setProperty('--dopa-mx', (px * 100).toFixed(1) + '%');
+    card.style.setProperty('--dopa-my', (py * 100).toFixed(1) + '%');
+    card.style.transform = 'perspective(900px) rotateX(' + rx + 'deg) rotateY(' + ry + 'deg) translate3d(0, -3px, 0)';
+  }
+
+  /* ── magnetic pull ───────────────────────────────────────────── */
+  function refreshMagnets() {
+    var nodes = doc.querySelectorAll(MAGNET_SEL);
+    var items = [];
+    for (var i = 0; i < nodes.length; i++) {
+      var n = nodes[i];
+      if (!n || n.disabled) continue;
+      if (n.closest && n.closest('.dopa-tarot, .bird-perch, #birdSoundToggle')) continue;
+      items.push({ el: n, rect: { left: 0, top: 0, width: 0, height: 0 } });
+    }
+    state.magnetItems = items;
+    refreshMagnetRects();
+  }
+
+  function refreshMagnetRects() {
+    var items = state.magnetItems;
+    for (var i = 0; i < items.length; i++) {
+      var n = items[i].el;
+      var r = n.getBoundingClientRect();
+      items[i].rect = { left: r.left, top: r.top, width: r.width, height: r.height, right: r.right, bottom: r.bottom };
+    }
+  }
+
+  function magnetState(el) {
+    if (!state.magnetStates) return null;
+    var st = state.magnetStates.get(el);
+    if (!st) { st = { x: 0, y: 0, set: false }; state.magnetStates.set(el, st); }
+    return st;
+  }
+
+  function clearMagnets() {
+    var items = state.magnetItems;
+    for (var i = 0; i < items.length; i++) {
+      var el = items[i].el;
+      if (el.style.translate) el.style.translate = '';
+      el.classList.remove('dopa-magnet-active');
+      var st = magnetState(el);
+      if (st) { st.x = 0; st.y = 0; st.set = false; }
+    }
+  }
+
+  function updateMagnets(dt) {
+    if (!state.rich || !state.fine || state.reduced) return false;
+    var p = state.pointer;
+    var items = state.magnetItems;
+    var any = false;
+    for (var i = 0; i < items.length; i++) {
+      var item = items[i];
+      var el = item.el;
+      var st = magnetState(el);
+      if (!st) continue;
+      var r = item.rect;
+      var tx = 0, ty = 0;
+      if (p.active && r.width > 1 && r.height > 1) {
+        if (el.classList.contains('reveal') && !el.classList.contains('in')) {
+          tx = 0; ty = 0;
+        } else {
+          var cx = r.left + r.width / 2;
+          var cy = r.top + r.height / 2;
+          var dx = p.x - cx;
+          var dy = p.y - cy;
+          var reach = Math.max(r.width, r.height) / 2 + 30;
+          var dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist < reach) {
+            var big = (r.width + r.height) / 2 > 260;
+            var pull = big ? 0.085 : 0.19;
+            var falloff = 1 - dist / reach;
+            tx = clamp(dx * pull * (0.45 + falloff * 0.9), -9, 9);
+            ty = clamp(dy * pull * (0.45 + falloff * 0.9), -9, 9);
+          }
+        }
+      }
+      var k = Math.min(1, dt * 13);
+      st.x += (tx - st.x) * k;
+      st.y += (ty - st.y) * k;
+      if (Math.abs(tx) > 0.02 || Math.abs(st.x) > 0.04 || Math.abs(st.y) > 0.04) any = true;
+      var shouldSet = Math.abs(st.x) > 0.05 || Math.abs(st.y) > 0.05;
+      if (shouldSet || st.set) {
+        el.style.translate = shouldSet ? st.x.toFixed(2) + 'px ' + st.y.toFixed(2) + 'px' : '';
+        if (shouldSet !== st.set) el.classList.toggle('dopa-magnet-active', shouldSet);
+        st.set = shouldSet;
+      }
+    }
+    return any;
+  }
+
+  /* ── cursor + particles canvas ───────────────────────────────── */
+  function pushParticle(p) {
+    if (state.particles.length > 170) state.particles.splice(0, state.particles.length - 170);
+    state.particles.push(p);
+  }
+
+  function spawnClickFx(x, y, interactive) {
+    if (!state.rich) return;
+    /* DOM ring rides at z-index 140 so the ripple is visible on top of panels */
+    var ring = doc.createElement('span');
+    ring.className = 'dopa-ripple';
+    ring.setAttribute('aria-hidden', 'true');
+    ring.style.left = x + 'px';
+    ring.style.top = y + 'px';
+    ring.style.setProperty('--dopa-ripple-r', interactive ? '46' : '34');
+    doc.body.appendChild(ring);
+    setTimeout(function () { if (ring.parentNode) ring.parentNode.removeChild(ring); }, 620);
+
+    state.ripples.push({ x: x, y: y, r0: 5, r1: interactive ? 52 : 38, age: 0, dur: interactive ? 0.54 : 0.46, alpha: 0.5, w: 1.7 });
+    state.ripples.push({ x: x, y: y, r0: 2, r1: interactive ? 29 : 20, age: 0, dur: 0.4, alpha: 0.32, w: 1.1 });
+    var n = interactive ? 9 : 6;
+    for (var i = 0; i < n; i++) {
+      var ang = rand(0, TAU);
+      var sp = rand(55, interactive ? 210 : 160);
+      var type = i % 3 === 0 ? 'star' : (i % 3 === 1 ? 'mote' : 'feather');
+      var life = rand(0.5, 1.05);
+      pushParticle({
+        type: type,
+        x: x + Math.cos(ang) * rand(2, 8),
+        y: y + Math.sin(ang) * rand(2, 8),
+        vx: Math.cos(ang) * sp,
+        vy: Math.sin(ang) * sp - (type === 'feather' ? 12 : 0),
+        size: type === 'star' ? rand(3, 6) : (type === 'mote' ? rand(1.4, 2.6) : rand(3.5, 6.5)),
+        rot: rand(0, TAU),
+        vr: rand(-7, 7),
+        life: life, maxLife: life,
+        alpha: type === 'mote' ? 0.75 : 0.85,
+        gravity: type === 'feather' ? 70 : (type === 'star' ? 26 : 40),
+        drag: type === 'feather' ? 2.2 : 1.7
+      });
+    }
+    wake();
+  }
+
+  function spawnSparkles(x, y, count) {
+    if (!state.rich) return;
+    var n = count || 14;
+    for (var i = 0; i < n; i++) {
+      var ang = rand(0, TAU);
+      var sp = rand(24, 130);
+      var life = rand(0.6, 1.35);
+      pushParticle({
+        type: i % 5 === 0 ? 'mote' : 'star',
+        x: x + rand(-10, 10),
+        y: y + rand(-10, 10),
+        vx: Math.cos(ang) * sp,
+        vy: Math.sin(ang) * sp - rand(10, 50),
+        size: i % 5 === 0 ? rand(1.4, 2.4) : rand(2.6, 5.6),
+        rot: rand(0, TAU),
+        vr: rand(-4, 4),
+        life: life, maxLife: life,
+        alpha: 0.9,
+        gravity: 18,
+        drag: 1.5
+      });
+    }
+    wake();
+  }
+
+  function updateFx(now, dt) {
+    var active = false;
+    var i;
+
+    for (i = state.ripples.length - 1; i >= 0; i--) {
+      var rp = state.ripples[i];
+      rp.age += dt;
+      if (rp.age >= rp.dur) state.ripples.splice(i, 1);
+      else active = true;
+    }
+
+    for (i = state.particles.length - 1; i >= 0; i--) {
+      var p = state.particles[i];
+      p.life -= dt;
+      if (p.life <= 0) { state.particles.splice(i, 1); continue; }
+      var drag = Math.exp(-p.drag * dt);
+      p.vx *= drag;
+      p.vy = p.vy * drag + p.gravity * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.rot += p.vr * dt;
+      active = true;
+    }
+
+    var cur = state.cur;
+    if (state.fine && cur.visible && !state.reduced) {
+      var k = Math.min(1, dt * 15);
+      cur.x += (cur.tx - cur.x) * k;
+      cur.y += (cur.ty - cur.y) * k;
+      var dx = cur.x - cur.ltx;
+      var dy = cur.y - cur.lty;
+      if (dx * dx + dy * dy > 1.4) {
+        state.trail.push({ x: cur.x, y: cur.y, life: 1 });
+        if (state.trail.length > 14) state.trail.shift();
+        cur.ltx = cur.x;
+        cur.lty = cur.y;
+      }
+      for (i = state.trail.length - 1; i >= 0; i--) {
+        state.trail[i].life -= dt * 1.8;
+        if (state.trail[i].life <= 0) state.trail.splice(i, 1);
+      }
+      if (Math.abs(cur.tx - cur.x) > 0.1 || Math.abs(cur.ty - cur.y) > 0.1) active = true;
+      if (state.trail.length) active = true;
+      if (now - cur.lastMove < 420) active = true;
+    } else {
+      state.trail.length = 0;
+    }
+    return active;
+  }
+
+  function starPath(g, r, inner) {
+    g.beginPath();
+    for (var i = 0; i < 8; i++) {
+      var a = i * Math.PI / 4 - Math.PI / 2;
+      var rr = (i % 2 === 0) ? r : r * inner;
+      var x = Math.cos(a) * rr;
+      var y = Math.sin(a) * rr;
+      if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+    }
+    g.closePath();
+  }
+
+  function drawFx(now) {
+    var g = state.ctx;
+    if (!g) return;
+    g.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+    g.clearRect(0, 0, state.w, state.h);
+    var ink = state.ink;
+    var i;
+
+    /* ripples */
+    for (i = 0; i < state.ripples.length; i++) {
+      var rp = state.ripples[i];
+      var t = clamp(rp.age / rp.dur, 0, 1);
+      var ease = 1 - Math.pow(1 - t, 2.2);
+      var rad = rp.r0 + (rp.r1 - rp.r0) * ease;
+      g.save();
+      g.globalAlpha = rp.alpha * Math.pow(1 - t, 1.5);
+      g.strokeStyle = ink;
+      g.lineWidth = rp.w * (1 - t) + 0.4;
+      g.beginPath();
+      g.arc(rp.x, rp.y, rad, 0, TAU);
+      g.stroke();
+      if (t < 0.4) {
+        g.globalAlpha = 0.22 * (1 - t / 0.4);
+        g.fillStyle = ink;
+        g.beginPath();
+        g.arc(rp.x, rp.y, 7 * (1 - t), 0, TAU);
+        g.fill();
+      }
+      g.restore();
+    }
+
+    /* particles: stars, motes, feathers */
+    for (i = 0; i < state.particles.length; i++) {
+      var p = state.particles[i];
+      var a = p.alpha * clamp(p.life / p.maxLife, 0, 1);
+      g.save();
+      g.translate(p.x, p.y);
+      g.rotate(p.rot);
+      g.globalAlpha = a;
+      g.fillStyle = ink;
+      if (p.type === 'star') {
+        starPath(g, p.size, 0.26);
+        g.fill();
+        g.globalAlpha = a * 0.5;
+        g.strokeStyle = ink;
+        g.lineWidth = 0.8;
+        g.stroke();
+      } else if (p.type === 'mote') {
+        g.beginPath();
+        g.arc(0, 0, p.size, 0, TAU);
+        g.fill();
+      } else {
+        g.beginPath();
+        g.moveTo(0, -p.size);
+        g.quadraticCurveTo(p.size * 0.75, -p.size * 0.15, 0, p.size);
+        g.quadraticCurveTo(-p.size * 0.45, -p.size * 0.1, 0, -p.size);
+        g.fill();
+      }
+      g.restore();
+    }
+
+    /* ink trail (the pointer itself is the CSS tendril-ring cursor) */
+    var cur = state.cur;
+    if (state.fine && cur.visible && !state.reduced) {
+      g.save();
+      g.strokeStyle = ink;
+      g.fillStyle = ink;
+      g.lineCap = 'round';
+      g.lineJoin = 'round';
+
+      for (i = 1; i < state.trail.length; i++) {
+        var p0 = state.trail[i - 1];
+        var p1 = state.trail[i];
+        var lp = clamp(p1.life, 0, 1);
+        g.globalAlpha = lp * lp * 0.36;
+        g.lineWidth = (lp * 2.2) + 0.5;
+        g.beginPath();
+        g.moveTo(p0.x, p0.y);
+        g.lineTo(p1.x, p1.y);
+        g.stroke();
+      }
+
+      g.restore();
+    }
+  }
+
+  /* ── reward words ────────────────────────────────────────────── */
+  function showReward(text, x, y) {
+    if (state.reduced) return;
+    var now = performance.now();
+    if (now - state.lastRewardAt < 80) return;
+    state.lastRewardAt = now;
+    var node = doc.createElement('span');
+    var glyph = /^[✦✧★◆◇]+$/.test(text);
+    node.className = 'dopa-reward' + (glyph ? ' dopa-reward--glyph' : '');
+    node.textContent = text;
+    node.setAttribute('aria-hidden', 'true');
+    node.style.left = clamp(x, 14, state.w - 14) + 'px';
+    node.style.top = clamp(y - 14, 14, state.h - 14) + 'px';
+    doc.body.appendChild(node);
+    setTimeout(function () { if (node.parentNode) node.parentNode.removeChild(node); }, 1250);
+  }
+
+  function nextReward() {
+    var text = REWARDS[state.rewardIdx % REWARDS.length];
+    state.rewardIdx++;
+    return text;
+  }
+
+  /* ── tarot whisper toast ─────────────────────────────────────── */
+  function normKey(str) {
+    return String(str == null ? '' : str).toLowerCase().replace(/[^a-z0-9]/g, '');
+  }
+
+  function findTarot(key) {
+    var k = normKey(key);
+    if (!k) return null;
+    for (var i = 0; i < TAROT_DECK.length; i++) {
+      var t = TAROT_DECK[i];
+      if (normKey(t.name) === k || normKey(t.key) === k) return t;
+    }
+    return null;
+  }
+
+  function shuffleTarotOrder() {
+    var order = TAROT_DECK.slice();
+    for (var i = order.length - 1; i > 0; i--) {
+      var j = (Math.random() * (i + 1)) | 0;
+      var tmp = order[i]; order[i] = order[j]; order[j] = tmp;
+    }
+    state.tarotOrder = order;
+    state.tarotPick = 0;
+  }
+
+  function nextTarot() {
+    if (!state.tarotOrder.length || state.tarotPick >= state.tarotOrder.length) shuffleTarotOrder();
+    return state.tarotOrder[state.tarotPick++];
+  }
+
+  function domSparkle(x, y, count) {
+    if (state.reduced || state.lowPower) return;
+    var n = count || 9;
+    for (var i = 0; i < n; i++) {
+      var ang = rand(-Math.PI, 0) + rand(-0.5, 0.5);
+      var dist = rand(26, 76);
+      var sp = doc.createElement('span');
+      sp.className = 'dopa-spark';
+      sp.setAttribute('aria-hidden', 'true');
+      sp.textContent = i % 3 === 0 ? '✧' : '✦';
+      sp.style.left = x + 'px';
+      sp.style.top = y + 'px';
+      sp.style.fontSize = rand(7, 14).toFixed(1) + 'px';
+      sp.style.setProperty('--sx', (Math.cos(ang) * dist).toFixed(1) + 'px');
+      sp.style.setProperty('--sy', (Math.sin(ang) * dist - 6).toFixed(1) + 'px');
+      sp.style.setProperty('--sr', rand(-90, 90).toFixed(0) + 'deg');
+      sp.style.animationDelay = rand(0, 0.09).toFixed(2) + 's';
+      doc.body.appendChild(sp);
+      (function (node) {
+        setTimeout(function () { if (node.parentNode) node.parentNode.removeChild(node); }, 1120);
+      })(sp);
+    }
+  }
+
+  function showTarot(cardOrKey, opts) {
+    opts = opts || {};
+    var el = state.tarotEl;
+    if (!el) return;
+    var card = null;
+    if (cardOrKey && typeof cardOrKey === 'object') card = cardOrKey;
+    else if (cardOrKey) card = findTarot(cardOrKey);
+    if (!card) card = nextTarot();
+
+    el.querySelector('.dopa-tarot-num').textContent = card.num;
+    el.querySelector('.dopa-tarot-name').textContent = card.name;
+    el.querySelector('.dopa-tarot-aph').textContent = card.aph;
+    el.querySelector('.dopa-tarot-sigil').textContent = card.sigil;
+
+    el.classList.remove('is-show');
+    void el.offsetWidth;
+    el.classList.add('is-show');
+    state.lastToastAt = performance.now();
+
+    if (state.toastTimer) clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(function () { el.classList.remove('is-show'); }, 4600);
+
+    var sx = opts.x, sy = opts.y;
+    if (sx == null || sy == null) {
+      var r = el.getBoundingClientRect();
+      sx = r.left + r.width / 2;
+      sy = r.top + r.height / 2;
+    }
+    if (state.rich) spawnSparkles(sx, sy, 14);
+    domSparkle(sx, sy, state.rich ? 10 : 7);
+  }
+
+  /* ── fog wipe ────────────────────────────────────────────────── */
+  function triggerFogWipe() {
+    if (!state.fogEl || state.reduced || state.lowPower) return;
+    var now = performance.now();
+    if (now - state.lastFogAt < 850) return;
+    state.lastFogAt = now;
+    var f = state.fogEl;
+    f.classList.remove('is-wiping');
+    void f.offsetWidth;
+    f.classList.add('is-wiping');
+    setTimeout(function () { f.classList.remove('is-wiping'); }, 1050);
+  }
+
+  function initFogWipe() {
+    if (state.reduced || state.lowPower) return;
+    if (!('IntersectionObserver' in window)) return;
+    var secs = doc.querySelectorAll('main > section, .section');
+    if (!secs.length) return;
+    var start = performance.now();
+    var seen = typeof WeakSet === 'function' ? new WeakSet() : null;
+    var io = new IntersectionObserver(function (entries) {
+      for (var i = 0; i < entries.length; i++) {
+        var en = entries[i];
+        if (!en.isIntersecting) continue;
+        var target = en.target;
+        if (seen) {
+          if (seen.has(target)) continue;
+          seen.add(target);
+        }
+        if (performance.now() - start < 900) continue;
+        triggerFogWipe();
+      }
+    }, { threshold: 0.28 });
+    for (var i = 0; i < secs.length; i++) {
+      if (secs[i].id === 'hero') continue;
+      try { io.observe(secs[i]); } catch (e) {}
+    }
+  }
+
+  /* ── press springs ───────────────────────────────────────────── */
+  var PRESS_SEL = 'button, .chip, .pg, .btn, .seq-item, .tarot-card, .nav-pill a, .nav-link';
+  function pressSpring(target) {
+    if (state.reduced || state.lowPower) return;
+    var node = target && target.closest ? target.closest(PRESS_SEL) : null;
+    if (!node || node.disabled) return;
+    node.classList.remove('dopa-press');
+    void node.offsetWidth;
+    node.classList.add('dopa-press');
+    if (node.__dopaPressTimer) clearTimeout(node.__dopaPressTimer);
+    node.__dopaPressTimer = setTimeout(function () { node.classList.remove('dopa-press'); }, 340);
+  }
+
+  /* ── page transitions ────────────────────────────────────────── */
+  function crossDocVT() {
+    try {
+      return ('onpagereveal' in window) &&
+        !!(window.CSS && CSS.supports && CSS.supports('selector(::view-transition-old(root))'));
+    } catch (e) { return false; }
+  }
+
+  function isTransitionTarget(url) {
+    var p = url.pathname || '';
+    if (/(^|\/)(index\.html|chess\.html)$/i.test(p)) return true;
+    if (/\/$/.test(p) || p === '') return true;
+    return false;
+  }
+
+  function transitionTo(href) {
+    if (state.transitionBusy) return;
+    state.transitionBusy = true;
+    try { sessionStorage.setItem('atlas-dopa-nav', '1'); } catch (e) {}
+    var c = state.curtainEl;
+    if (c) {
+      c.classList.remove('is-revealing');
+      c.classList.remove('is-wiping');
+      void c.offsetWidth;
+      c.classList.add('is-wiping');
+    }
+    var go = function () {
+      try { window.location.assign(href); } catch (e) { window.location.href = href; }
+    };
+    setTimeout(go, c ? 355 : 0);
+  }
+
+  function handleEntryCurtain() {
+    var flag = '';
+    try { flag = sessionStorage.getItem('atlas-dopa-nav') || ''; sessionStorage.removeItem('atlas-dopa-nav'); } catch (e) {}
+    if (!flag) return;
+    if (!state.reduced && state.curtainEl && !doc.getElementById('intro')) {
+      var c = state.curtainEl;
+      c.classList.add('is-revealing');
+      setTimeout(function () { c.classList.remove('is-revealing'); }, 560);
+      return;
+    }
+    state.transitionBusy = false;
+  }
+
+  /* ── click handling ──────────────────────────────────────────── */
+  function onFeedbackClick(e) {
+    if (state.reduced) return;
+    var target = e.target;
+    if (isEditable(target)) return;
+    if (target && target.closest) {
+      if (target.closest('.tarot-card, [data-tarot]')) return; /* tarot handles its own feedback */
+      var seq = target.closest('.seq-item, [data-sequence]');
+      if (seq) {
+        var x = e.clientX, y = e.clientY;
+        if (!x && !y) {
+          var r = seq.getBoundingClientRect();
+          x = r.left + r.width / 2; y = r.top + r.height / 2;
+        }
+        showReward('Sequence +1', x, y);
+        return;
+      }
+    }
+    var interactive = !!(target && target.closest && target.closest(INTERACTIVE_SEL));
+    if (!interactive && Math.random() > 0.36) return;
+    var x = e.clientX, y = e.clientY;
+    if (!x && !y) return;
+    showReward(nextReward(), x, y);
+  }
+
+  function onTarotClick(e) {
+    var target = e.target;
+    if (!target || !target.closest) return;
+    var card = target.closest('.tarot-card, [data-tarot]');
+    if (!card) return;
+    var key = card.getAttribute('data-tarot') || '';
+    if (!key) {
+      var holder = card.closest('[data-tarot]');
+      if (holder) key = holder.getAttribute('data-tarot') || '';
+    }
+    var x = e.clientX, y = e.clientY;
+    if (!x && !y) {
+      var r = card.getBoundingClientRect();
+      x = r.left + r.width / 2; y = r.top + r.height / 2;
+    }
+    showTarot(key || null, { x: x, y: y, force: true });
+  }
+
+  function onNavClick(e) {
+    if (e.defaultPrevented) return;
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var target = e.target;
+    if (!target || !target.closest) return;
+
+    if (target.closest('[data-scroll-top]') && !target.closest('a[href]')) {
+      if (state.reduced) return;
+      e.preventDefault();
+      try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (err) { window.scrollTo(0, 0); }
+      return;
+    }
+
+    var link = target.closest('a[href]');
+    if (!link) return;
+    if (link.hasAttribute('download')) return;
+    if (link.hasAttribute('data-no-transition')) return;
+    if (link.target && link.target !== '_self') return;
+    var hrefAttr = link.getAttribute('href') || '';
+    if (!hrefAttr) return;
+    var url;
+    try { url = new URL(hrefAttr, location.href); } catch (err) { return; }
+    if (!/^(https?|file):$/.test(url.protocol)) return;
+    var sameOrigin = (url.origin === location.origin) ||
+      (location.protocol === 'file:' && url.protocol === 'file:');
+    if (!sameOrigin) return;
+
+    var samePage = url.pathname === location.pathname && url.search === location.search;
+
+    if (samePage) {
+      if (!url.hash || url.hash.length <= 1) return;
+      var id = '';
+      try { id = decodeURIComponent(url.hash.slice(1)); } catch (err) { return; }
+      var dest = doc.getElementById(id);
+      if (!dest) {
+        try { dest = doc.querySelector('[name="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]'); } catch (err2) {}
+      }
+      if (!dest) return;
+      if (state.reduced) return; /* native anchor jump */
+      e.preventDefault();
+      try { dest.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (err3) { dest.scrollIntoView(); }
+      try { history.pushState(null, '', url.hash); } catch (err4) {}
+      return;
+    }
+
+    if (!isTransitionTarget(url)) return;
+    if (state.reduced) return;
+    if (crossDocVT()) return; /* CSS @view-transition handles the wipe */
+    e.preventDefault();
+    transitionTo(url.href);
+  }
+
+  /* ── pointer / input events ──────────────────────────────────── */
+  function setCursorPointer(e) {
+    if (!state.rich || !state.fine) return;
+    var cur = state.cur;
+    if (!cur.visible) {
+      cur.x = cur.tx = e.clientX;
+      cur.y = cur.ty = e.clientY;
+      cur.ltx = cur.x; cur.lty = cur.y;
+      cur.visible = true;
+      setRootClass('dopa-cursor', true);
+    }
+    cur.tx = e.clientX;
+    cur.ty = e.clientY;
+    cur.lastMove = performance.now();
+  }
+
+  function bindEvents() {
+    window.addEventListener('pointermove', function (e) {
+      state.pointer.x = e.clientX;
+      state.pointer.y = e.clientY;
+      state.pointer.active = true;
+      if (state.rich) {
+        if (state.fine) setCursorPointer(e);
+        updateTilt(e);
+        wake();
+      }
+    }, { passive: true });
+
+    window.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      state.pointer.x = e.clientX;
+      state.pointer.y = e.clientY;
+      state.pointer.active = true;
+      if (state.rich && state.fine) {
+        var cur = state.cur;
+        if (!cur.visible) {
+          cur.x = cur.tx = e.clientX;
+          cur.y = cur.ty = e.clientY;
+          cur.ltx = cur.x; cur.lty = cur.y;
+          cur.visible = true;
+          setRootClass('dopa-cursor', true);
+        }
+        cur.tx = e.clientX;
+        cur.ty = e.clientY;
+        cur.lastMove = performance.now();
+      }
+      var editable = isEditable(e.target);
+      var interactive = !!(e.target && e.target.closest && e.target.closest(INTERACTIVE_SEL));
+      if (state.rich && !editable) spawnClickFx(e.clientX, e.clientY, interactive);
+      pressSpring(e.target);
+      if (state.rich) wake();
+    }, { passive: true });
+
+    root.addEventListener('pointerleave', function () {
+      state.pointer.active = false;
+      state.cur.visible = false;
+      setRootClass('dopa-cursor', false);
+      state.trail.length = 0;
+      if (state.heroEl) state.heroEl.classList.remove('dopa-spot-on');
+      state.spot.active = false; state.spot.was = false;
+      resetTilt();
+      wake();
+    });
+    window.addEventListener('blur', function () {
+      state.pointer.active = false;
+      state.cur.visible = false;
+      setRootClass('dopa-cursor', false);
+      if (state.heroEl) state.heroEl.classList.remove('dopa-spot-on');
+      state.spot.active = false; state.spot.was = false;
+      resetTilt();
+      wake();
+    });
+
+    doc.addEventListener('click', onFeedbackClick);
+    doc.addEventListener('click', onTarotClick);
+    doc.addEventListener('click', onNavClick);
+
+    doc.addEventListener('atlas-birds-burst', function (e) {
+      if (state.reduced) return;
+      var d = (e && e.detail) || {};
+      var x = d.x == null ? state.w * 0.5 : d.x;
+      var y = d.y == null ? state.h * 0.35 : d.y;
+      showReward('Sequence +1', x, y);
+      if (state.rich) spawnSparkles(x, y, 12);
+    });
+
+    window.addEventListener('scroll', function () {
+      state.scrollDirty = true;
+      if (state.tiltEl) resetTilt();
+      wake();
+    }, { passive: true });
+
+    var resizeTimer = 0;
+    window.addEventListener('resize', function () {
+      if (resizeTimer) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function () {
+        resizeTimer = 0;
+        resizeCanvas();
+        state.heroRectDirty = true;
+        refreshHeroRect();
+        refreshMagnets();
+        state.scrollDirty = true;
+        state.ratio = -1;
+        wake();
+      }, 120);
+    });
+
+    doc.addEventListener('visibilitychange', function () {
+      if (document.hidden) {
+        state.running = false;
+        if (state.raf) cancelAnimationFrame(state.raf);
+        state.raf = 0;
+      } else {
+        wake();
+      }
+    });
+
+    onMedia(reducedQuery, function () { readFlags(); applyModeClasses(); if (state.rich) wake(); });
+    onMedia(fineQuery, function () { readFlags(); applyModeClasses(); wake(); });
+
+    window.addEventListener('atlas-theme', function () {
+      readColors();
+      wake();
+    });
+
+    try {
+      new MutationObserver(function () {
+        var low = root.classList.contains('low-power') ||
+          !!(navigator.connection && navigator.connection.saveData);
+        if (low !== state.lowPower) {
+          readFlags();
+          applyModeClasses();
+        }
+        readColors();
+        wake();
+      }).observe(root, { attributes: true, attributeFilter: ['data-theme', 'class'] });
+    } catch (e) {}
+
+    window.addEventListener('pageshow', function (e) {
+      if (e.persisted) {
+        state.transitionBusy = false;
+        if (state.curtainEl) state.curtainEl.classList.remove('is-wiping', 'is-revealing');
+      }
+    });
+
+    /* dynamic content: cards, reveals, marquee slots, magnets */
+    if (window.MutationObserver) {
+      var pending = 0;
+      var mo = new MutationObserver(function (mutations) {
+        var relevant = false;
+        for (var i = 0; i < mutations.length && !relevant; i++) {
+          var added = mutations[i].addedNodes;
+          if (!added || !added.length) continue;
+          for (var j = 0; j < added.length; j++) {
+            var n = added[j];
+            if (n.nodeType !== 1) continue;
+            if (n.classList && (n.classList.contains('dopa-reward') || n.classList.contains('dopa-tarot') ||
+                n.classList.contains('dopa-marquee') || n.classList.contains('dopa-ripple') ||
+                n.classList.contains('dopa-spark') || n.classList.contains('dopa-glare') ||
+                n.id === 'dopaFxCanvas')) continue;
+            relevant = true;
+            break;
+          }
+        }
+        if (!relevant) return;
+        if (pending) clearTimeout(pending);
+        pending = setTimeout(function () {
+          pending = 0;
+          assignStagger(doc);
+          enhanceMarquee(doc);
+          refreshMagnets();
+          initCounters();
+        }, 130);
+      });
+      try { mo.observe(doc.body, { childList: true, subtree: true }); } catch (e) {}
+    }
+  }
+
+  /* ── boot ─────────────────────────────────────────────────────── */
+  function boot() {
+    if (state.booted) return;
+    if (!doc.body) return;
+    state.booted = true;
+
+    readFlags();
+    applyModeClasses();
+    readColors();
+    ensureFxDom();
+    state.heroRectDirty = true;
+    refreshHeroRect();
+    initReveal();
+    initCounters();
+    initFogWipe();
+    initHeroScan();
+    refreshMagnets();
+    bindEvents();
+    handleEntryCurtain();
+    assignStagger(doc);
+    enhanceMarquee(doc);
+    state.scrollDirty = true;
+    wake();
+  }
+
+  window.AtlasEffects = {
+    showTarot: function (key) { showTarot(key, { force: true }); },
+    refresh: function () {
+      assignStagger(doc);
+      enhanceMarquee(doc);
+      refreshMagnets();
+      initCounters();
+      state.scrollDirty = true;
+      state.heroRectDirty = true;
+      wake();
+    }
+  };
+
+  if (doc.readyState === 'loading') {
+    doc.addEventListener('DOMContentLoaded', boot, { once: true });
+  } else {
+    boot();
+  }
+})();
