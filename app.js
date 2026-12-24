@@ -403,6 +403,53 @@ function initSpotlight() {
 }
 
 /* ────────────────────────────────────────────────────────────────
+   7b. Maggots — crawling over the ATLAS letters
+   ──────────────────────────────────────────────────────────────── */
+const MAGGOT_BODY = 'M-8 0C-8-3-5-3.5-3-1.5-1 .5 1 .5 3-1.5 5-3.5 8-3 8 0 8 3 5 3.5 3 1.5 1-.5-1-.5-3 1.5-5 3.5-8 3-8 0Z';
+const MAGGOT_SEG = 'M-4-2.2v3.6M-1-2.6v4.4M2-2.6v4.4M5-2.4v3.8';
+// Letter-stroke paths traced over ATLAS (cap ~88, baseline ~176 in the
+// 600×260 hero viewBox), plus a few long crawls along top and baseline.
+const MAGGOT_RUNS = [
+  // A (first): left leg up, crossbar, right leg
+  { d: 'M158 176L183 92', dur: '5s', begin: '0s', scale: .8 },
+  { d: 'M166 142L198 142', dur: '4.8s', begin: '-1.2s', scale: .7 },
+  { d: 'M208 176L183 92', dur: '5.4s', begin: '-2.6s', scale: .85 },
+  // T: bar and stem
+  { d: 'M214 92L268 92', dur: '4.4s', begin: '-3.1s', scale: .75 },
+  { d: 'M241 92L241 176', dur: '4.6s', begin: '-.8s', scale: .8 },
+  // L: stem and foot
+  { d: 'M284 92L284 176', dur: '4.9s', begin: '-2s', scale: .8 },
+  { d: 'M284 176L322 176', dur: '3.4s', begin: '-.4s', scale: .7 },
+  // A (second): legs and crossbar
+  { d: 'M330 176L355 92', dur: '5.1s', begin: '-1.7s', scale: .85 },
+  { d: 'M338 142L372 142', dur: '4.5s', begin: '-3.4s', scale: .7 },
+  { d: 'M380 176L355 92', dur: '4.7s', begin: '-.9s', scale: .8 },
+  // S: full curve
+  { d: 'M446 108C442 92 418 88 406 100 392 114 408 128 424 138 444 148 448 166 426 174 408 180 392 170 390 158', dur: '7.2s', begin: '-2.2s', scale: .85 },
+  { d: 'M446 108C442 92 418 88 406 100 392 114 408 128 424 138 444 148 448 166 426 174 408 180 392 170 390 158', dur: '6.4s', begin: '-4.8s', scale: .65 },
+  // long crawls: over the caps and along the baseline
+  { d: 'M150 82L450 82', dur: '16s', begin: '-3s', scale: .85 },
+  { d: 'M450 182L150 182', dur: '18s', begin: '-9s', scale: .8 },
+  { d: 'M150 182L450 182', dur: '21s', begin: '-5s', scale: .7 },
+  // outer loop for depth
+  { d: 'M140 130C140 45 240 30 300 30 360 30 460 45 460 130 460 215 360 230 300 230 240 230 140 215 140 130Z', dur: '26s', begin: '-12s', scale: .75 },
+];
+
+function initMaggots() {
+  const svg = $('.hero-maggots');
+  if (!svg) return;
+  if (reducedMotion.matches) return;
+  svg.innerHTML = MAGGOT_RUNS.map((m) => `
+    <g class="maggot">
+      <g transform="scale(${m.scale})">
+        <path class="maggot-body" d="${MAGGOT_BODY}"/>
+        <path class="maggot-seg" d="${MAGGOT_SEG}"/>
+      </g>
+      <animateMotion dur="${m.dur}" begin="${m.begin}" repeatCount="indefinite" rotate="auto" keyPoints="0;1;0" keyTimes="0;.5;1" calcMode="linear" path="${m.d}"/>
+    </g>`).join('');
+}
+
+/* ────────────────────────────────────────────────────────────────
    8. Sequence Book — a 3D reliquary tome whose pages turn themselves
    ──────────────────────────────────────────────────────────────── */
 const PAGE_SIGIL = `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
@@ -978,6 +1025,7 @@ function boot() {
   safe('lamp', initLamp);
   safe('orbit', initOrbit);
   safe('spotlight', initSpotlight);
+  safe('maggots', initMaggots);
   safe('sequence', initSequence);
   safe('tarot', initTarot);
   safe('chrome', initChrome);

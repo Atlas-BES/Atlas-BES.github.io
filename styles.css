@@ -794,6 +794,40 @@ html[data-theme="light"] .theme-toggle .ico-moon { display: block; }
   }
 }
 /* layered glitch / fog echoes of the wordmark */
+/* maggots crawling around the ATLAS letters — pale on light fog,
+   black on dark cloth (the opposite of the ATLAS ink) */
+.hero-maggots {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 4;
+  overflow: visible;
+  pointer-events: none;
+  --maggot: #f7f5ee;
+  --maggot-edge: rgba(20, 19, 18, .42);
+}
+html[data-theme="dark"] .hero-maggots {
+  --maggot: #05090f;
+  --maggot-edge: rgba(214, 229, 248, .40);
+}
+.maggot-body {
+  fill: var(--maggot);
+  stroke: var(--maggot-edge);
+  stroke-width: .8;
+  stroke-linejoin: round;
+}
+.maggot-seg {
+  fill: none;
+  stroke: var(--maggot-edge);
+  stroke-width: .7;
+  stroke-linecap: round;
+  opacity: .65;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-maggots { display: none; }
+}
+
 .hero-name::before,
 .hero-name::after {
   content: attr(data-text);
@@ -2329,6 +2363,7 @@ html.reveal-armed .reveal.in {
 .low-power .site-nav,
 .low-power .page-id { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .low-power .hero-glitch,
+.low-power .hero-maggots { display: none; }
 .low-power .hero-name::before,
 .low-power .hero-name::after { animation: none !important; opacity: .22; }
 .low-power .hero-core,
