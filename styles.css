@@ -1153,84 +1153,412 @@ html[data-theme="dark"] .panel::before { border-color: var(--stitch); }
 }
 .sub-lead { margin: 0; color: var(--ink-2); font-size: 17px; line-height: 1.55; text-shadow: var(--text-shadow); }
 
-/* ── Sequence Ladder ────────────────────────────────────────── */
+/* ── Sequence Book (reliquary tome) ─────────────────────────── */
 .ladder-wrap { margin-bottom: clamp(64px, 8vw, 108px); }
-.sequence-ladder {
-  list-style: none;
+.book-scene {
+  --gold: #c8a34a;
+  --gold-hi: #f3dd93;
+  --gold-lo: #8a6a22;
+  --leather: #5a1019;
+  --leather-hi: #7d1b29;
+  --leather-lo: #2c050a;
+  --parch: #f5eedb;
+  --parch-2: #eadfc3;
+  --parch-3: #d8c8a2;
+  --parch-ink: #2f2314;
+  --parch-muted: #6b5837;
+  position: relative;
+  width: min(920px, 100%);
+  margin: clamp(28px, 3.6vw, 44px) auto 0;
+  padding: clamp(20px, 3.4vw, 40px) clamp(14px, 2.4vw, 30px) clamp(30px, 4.6vw, 54px);
+  perspective: 2400px;
+}
+
+/* holy light behind the tome (static rays, opacity-only pulse) */
+.book-halo { position: absolute; inset: 2% 0 0; pointer-events: none; }
+.book-halo::before {
+  content: "";
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 560px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: translate(-50%, -50%) scale(1.9);
+  transform-origin: center;
+  background: repeating-conic-gradient(from 0deg at 50% 50%, rgba(243, 221, 147, .20) 0deg 2.5deg, rgba(243, 221, 147, 0) 2.5deg 11deg);
+  -webkit-mask-image: radial-gradient(closest-side, rgba(0, 0, 0, .95) 10%, transparent 66%);
+  mask-image: radial-gradient(closest-side, rgba(0, 0, 0, .95) 10%, transparent 66%);
+}
+.book-halo::after {
+  content: "";
+  position: absolute;
+  inset: 6% 3%;
+  background: radial-gradient(50% 50% at 50% 52%, rgba(243, 221, 147, .44), rgba(243, 221, 147, .12) 42%, transparent 72%);
+}
+.book-scene.is-live .book-halo::after { animation: haloPulse 7s ease-in-out infinite; }
+@keyframes haloPulse { 0%, 100% { opacity: .76; } 50% { opacity: 1; } }
+
+.book {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1.5 / 1;
+  transform-style: preserve-3d;
+  transform: rotateX(13deg);
+}
+.book-scene.is-live .book { animation: bookFloat 9s ease-in-out infinite; }
+@keyframes bookFloat {
+  0%, 100% { transform: rotateX(13deg) translateY(0); }
+  50% { transform: rotateX(13deg) translateY(-6px); }
+}
+
+/* leather cover slab with gilded rim and raised bands */
+.book-cover {
+  position: absolute;
+  inset: -2.4% -1.9%;
+  z-index: 0;
+  border-radius: clamp(10px, 1.6vw, 18px);
+  background:
+    radial-gradient(120% 150% at 50% -20%, rgba(255, 255, 255, .16), transparent 46%),
+    repeating-linear-gradient(115deg, rgba(0, 0, 0, .12) 0 2px, transparent 2px 5px),
+    linear-gradient(140deg, var(--leather-hi), var(--leather) 42%, var(--leather-lo));
+  box-shadow:
+    0 1px 0 rgba(243, 221, 147, .72),
+    0 3px 0 rgba(138, 106, 34, .85),
+    0 5px 0 rgba(60, 40, 12, .65),
+    0 26px 46px rgba(12, 8, 4, .5),
+    0 10px 20px rgba(12, 8, 4, .4);
+  transform: translateZ(-4px);
+}
+.book-cover::before {
+  content: "";
+  position: absolute;
+  inset: clamp(4px, .7vw, 9px);
+  border: 1px solid rgba(243, 221, 147, .55);
+  border-radius: clamp(7px, 1.2vw, 13px);
+  box-shadow: inset 0 0 0 3px rgba(60, 12, 20, .55), inset 0 0 0 4px rgba(243, 221, 147, .28);
+}
+
+/* base pages: left = frontispiece, right = endpaper under the leaves */
+.book-page {
+  position: absolute;
+  top: 0; bottom: 0;
+  width: 50%;
+  z-index: 1;
+  color: var(--parch-ink);
+  background: linear-gradient(90deg, var(--parch-2), var(--parch) 14%, var(--parch) 86%, var(--parch-2));
+}
+.book-page-left {
+  left: 0;
+  border-radius: 5px 0 0 5px;
+  box-shadow:
+    -2px 0 0 var(--parch-2), -4px 0 0 var(--parch-3), -6px 0 0 #c9b78b,
+    inset -26px 0 30px -18px rgba(58, 36, 10, .45);
+}
+.book-page-right {
+  right: 0;
+  border-radius: 0 5px 5px 0;
+  box-shadow:
+    2px 0 0 var(--parch-2), 4px 0 0 var(--parch-3), 6px 0 0 #c9b78b,
+    inset 26px 0 30px -18px rgba(58, 36, 10, .45);
+  background-image:
+    repeating-linear-gradient(115deg, rgba(138, 106, 34, .13) 0 1px, transparent 1px 7px),
+    linear-gradient(90deg, var(--parch-2), var(--parch) 14%, var(--parch) 86%, var(--parch-2));
+}
+
+/* flipping leaves */
+.book-leaves {
+  position: absolute;
+  inset: 0;
   margin: 0;
   padding: 0;
-  max-width: 880px;
-  display: grid;
-  gap: 8px;
+  list-style: none;
+  z-index: 10;
+  transform-style: preserve-3d;
 }
-.seq-row { margin-left: calc(var(--rung, 0) * clamp(0px, 1.5vw, 20px)); }
-.seq-item {
-  display: grid;
-  grid-template-columns: 46px minmax(0, 1fr);
+.book-leaf {
+  position: absolute;
+  top: 0; bottom: 0;
+  left: 50%;
+  width: 50%;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  transform: rotateY(0deg);
+  transition: transform 1s cubic-bezier(.4, .02, .16, 1);
+  z-index: calc(20 - var(--i, 0));
+}
+.book-leaf.is-turned {
+  transform: rotateY(-180deg);
+  z-index: calc(30 + var(--i, 0));
+}
+.leaf-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  color: var(--parch-ink);
+  background:
+    radial-gradient(120% 100% at 50% 0%, rgba(255, 255, 255, .55), transparent 52%),
+    linear-gradient(90deg, var(--parch-2), var(--parch) 14%, var(--parch) 86%, var(--parch-2));
+}
+/* Hide the away-facing side explicitly: backface-visibility alone lets the
+   reversed face bleed through the open left page in some engines. The swap
+   happens at the halfway point of the 1s flip, when the leaf is edge-on. */
+.leaf-face { transition: visibility 0s linear .5s; }
+.book-leaf .leaf-front { visibility: visible; }
+.book-leaf .leaf-back { visibility: hidden; }
+.book-leaf.is-turned .leaf-front { visibility: hidden; }
+.book-leaf.is-turned .leaf-back { visibility: visible; }
+.leaf-front {
+  border-radius: 0 5px 5px 0;
+  box-shadow: inset 26px 0 30px -18px rgba(58, 36, 10, .45);
+}
+.leaf-back {
+  transform: rotateY(180deg);
+  border-radius: 5px 0 0 5px;
+  box-shadow: inset -26px 0 30px -18px rgba(58, 36, 10, .45);
+}
+
+/* gilded page frames */
+.leaf-face::before, .book-page-left::before, .leaf-face::after {
+  content: "";
+  position: absolute;
+  border: 1px solid rgba(138, 106, 34, .5);
+  pointer-events: none;
+}
+.leaf-face::before, .book-page-left::before { inset: clamp(8px, 1.4vw, 16px); border-radius: 2px; }
+.leaf-face::after { inset: calc(clamp(8px, 1.4vw, 16px) + 4px); border-color: rgba(138, 106, 34, .22); }
+/* as the book loses its mind, so do its frames */
+.leaf-face::before {
+  transform: skew(calc(var(--mad, 0) * -1.5deg), calc(var(--mad, 0) * .8deg));
+  border-color: rgba(138, 106, 34, calc(.5 - var(--mad, 0) * .18));
+}
+.leaf-face::after {
+  transform: skew(calc(var(--mad, 0) * 1.1deg), calc(var(--mad, 0) * -.7deg));
+  border-color: rgba(124, 10, 28, calc(.22 + var(--mad, 0) * .22));
+}
+
+/* page content */
+.leaf-face .seq-item {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  column-gap: 14px;
+  justify-content: center;
+  gap: clamp(6px, 1vw, 12px);
   width: 100%;
-  padding: 11px 18px;
-  text-align: left;
-  border: 1px solid var(--line);
-  border-left: 3px solid var(--line-strong);
-  border-radius: 12px;
-  background: var(--panel);
-  color: var(--ink);
+  height: 100%;
+  padding: clamp(18px, 3vw, 34px) clamp(20px, 3.4vw, 44px);
+  border: 0;
+  background: transparent;
+  color: inherit;
   font: inherit;
+  text-align: center;
   cursor: pointer;
-  transition: transform .3s var(--ease-spring), border-color .25s ease,
-              background-color .25s ease, box-shadow .3s ease, opacity .3s ease;
+  -webkit-tap-highlight-color: transparent;
+  transform: rotate(calc(var(--mad, 0) * -1.5deg));
 }
-.seq-item:hover,
-.seq-item:focus-visible,
-.seq-item.is-active {
-  transform: translateX(5px);
-  border-color: var(--accent);
-  border-left-color: var(--accent);
-  box-shadow: var(--shadow-sm);
+.leaf-face .seq-item > * { position: relative; z-index: 1; }
+.leaf-face .seq-item > .page-motif {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 86%;
+  aspect-ratio: 1;
+  z-index: 0;
+  transform: translate(-50%, -50%) rotate(calc(var(--mad, 0) * 5deg)) scale(calc(1 + var(--mad, 0) * .06));
+  color: var(--gold-lo);
+  opacity: calc(.34 - var(--mad, 0) * .06);
+  pointer-events: none;
+}
+.page-motif svg { display: block; width: 100%; height: 100%; }
+.leaf-face .seq-item > .page-stains { position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: calc(var(--mad, 0) * .9); }
+.leaf-face .seq-item > .page-scrawl { position: absolute; inset: 5%; z-index: 2; pointer-events: none; width: 90%; height: 90%; opacity: calc(var(--mad, 0) * .78); }
+
+/* ink stains and crimson pen-scratches */
+.page-stains {
+  background:
+    radial-gradient(34% 26% at 16% 24%, rgba(96, 66, 24, .20), transparent 70%),
+    radial-gradient(26% 22% at 84% 76%, rgba(96, 66, 24, .18), transparent 72%),
+    radial-gradient(18% 15% at 64% 16%, rgba(124, 10, 28, .16), transparent 70%),
+    radial-gradient(14% 20% at 28% 88%, rgba(124, 10, 28, .20), transparent 72%),
+    radial-gradient(12% 12% at 78% 34%, rgba(58, 36, 10, .16), transparent 72%);
+}
+.page-scrawl { stroke: #7c0a1c; fill: none; stroke-width: .8; stroke-linecap: round; }
+
+/* the writer's hand breaking down: letters drifting off the line */
+.mad-glyph {
+  display: inline-block;
+  transform: translate(var(--x, 0), var(--y, 0)) rotate(var(--r, 0deg)) scale(var(--s, 1));
+  transform-origin: 50% 70%;
+}
+.mad-glyph-err { color: #7c0a1c; text-shadow: 1px 0 0 rgba(124, 10, 28, .35); }
+.mad-word {
+  display: inline-block;
+  white-space: nowrap;
+  transform: translateY(var(--y, 0)) rotate(var(--r, 0deg));
+}
+.leaf-face .seq-item:focus-visible { outline: none; }
+.leaf-face .seq-item:focus-visible::after {
+  content: "";
+  position: absolute;
+  inset: clamp(8px, 1.4vw, 16px);
+  border: 2px solid var(--gold-lo);
+  border-radius: 3px;
+  pointer-events: none;
+}
+.page-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, .9vw, 12px);
+  padding: clamp(18px, 3vw, 34px);
+  text-align: center;
 }
 .seq-num {
-  grid-row: 1 / span 2;
-  align-self: center;
   font-family: var(--font-display);
-  font-size: 21px;
+  font-size: clamp(34px, 5vw, 62px);
+  line-height: 1;
   letter-spacing: .06em;
-  text-align: center;
-  color: var(--muted);
-  transition: color .25s ease, text-shadow .25s ease;
+  color: var(--gold-lo);
+  text-shadow:
+    calc(var(--mad, 0) * 3px) 0 0 rgba(124, 10, 28, calc(var(--mad, 0) * .55)),
+    calc(var(--mad, 0) * -2px) 0 0 rgba(124, 10, 28, calc(var(--mad, 0) * .25)),
+    0 1px 0 rgba(255, 255, 255, .7),
+    0 0 18px rgba(200, 163, 74, .35);
 }
-.seq-item:hover .seq-num,
-.seq-item.is-active .seq-num { color: var(--accent-text); }
 .seq-name {
   font-family: var(--font-display);
-  font-size: clamp(19px, 2.1vw, 26px);
-  line-height: 1.16;
+  font-size: clamp(20px, 2.8vw, 34px);
+  line-height: 1.08;
   letter-spacing: .03em;
+  color: var(--parch-ink);
 }
 .seq-motto {
-  grid-column: 2;
   display: block;
-  max-height: 0;
-  opacity: 0;
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 15.5px;
-  line-height: 1.5;
-  transition: max-height .4s var(--ease-out), opacity .3s ease, margin-top .3s ease;
+  max-width: 30ch;
+  font-family: var(--font-body);
+  font-style: italic;
+  font-size: clamp(13px, 1.35vw, 16px);
+  line-height: 1.55;
+  color: var(--parch-muted);
+  text-wrap: pretty;
 }
-.seq-item:hover .seq-motto,
-.seq-item:focus-visible .seq-motto,
-.seq-item.is-active .seq-motto { max-height: 96px; opacity: 1; margin-top: 5px; }
-.seq-row-top .seq-item {
-  border-color: var(--accent);
-  background: linear-gradient(100deg, var(--accent-soft), var(--panel) 60%);
+.page-rule {
+  position: relative;
+  width: clamp(70px, 10vw, 120px);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold-lo) 20%, var(--gold-lo) 80%, transparent);
+  transform: rotate(calc(var(--mad, 0) * -2.2deg)) scaleX(calc(1 - var(--mad, 0) * .12));
 }
-.seq-row-top .seq-name { color: var(--accent-text); }
-.seq-row-top .seq-item:hover,
-.seq-row-top .seq-item.is-active { transform: translateX(5px) scale(1.01); }
+.page-rule::after {
+  content: "";
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 6px; height: 6px;
+  background: var(--gold);
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+.page-sigil {
+  width: clamp(30px, 4vw, 46px);
+  height: auto;
+  color: var(--gold);
+  opacity: .85;
+  transform: rotate(calc(var(--mad, 0) * 10deg)) scaleX(calc(1 + var(--mad, 0) * .1));
+}
+.page-sigil.big { width: clamp(56px, 8vw, 96px); }
+.page-kicker, .colophon-note, .page-hint {
+  font-family: var(--font-label);
+  font-size: 8px;
+  letter-spacing: .26em;
+  text-transform: uppercase;
+  color: var(--parch-muted);
+}
+.page-title {
+  font-family: var(--font-display);
+  font-size: clamp(24px, 3.4vw, 44px);
+  letter-spacing: .08em;
+  color: var(--parch-ink);
+}
+.page-sub {
+  font-family: var(--font-body);
+  font-style: italic;
+  font-size: clamp(12px, 1.25vw, 15px);
+  color: var(--parch-muted);
+}
+.page-hint { margin-top: 4px; opacity: .7; }
+.page-folio {
+  font-family: var(--font-label);
+  font-size: 8px;
+  letter-spacing: .22em;
+  color: rgba(107, 88, 55, .7);
+}
+.colophon-sigil {
+  width: clamp(46px, 6vw, 70px);
+  height: auto;
+  color: var(--gold);
+}
+.colophon-word {
+  font-family: var(--font-display);
+  font-size: clamp(24px, 3.4vw, 44px);
+  letter-spacing: .18em;
+  color: var(--parch-ink);
+}
 
-/* ── Tarot Club ─────────────────────────────────────────────── */
+/* spine valley over the leaves */
+.book-gutter {
+  position: absolute;
+  top: 0; bottom: 0;
+  left: 50%;
+  width: clamp(26px, 4.4vw, 56px);
+  transform: translateX(-50%);
+  z-index: 40;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(40, 22, 4, 0), rgba(40, 22, 4, .34) 46%, rgba(255, 246, 224, .30) 50%, rgba(40, 22, 4, .34) 54%, rgba(40, 22, 4, 0));
+}
+
+/* Book controls */
+.book-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 2vw, 20px);
+  margin-top: clamp(26px, 3.4vw, 40px);
+}
+.book-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  font-family: var(--font-label);
+  font-size: 9px;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color .2s ease, color .2s ease, transform .25s var(--ease-spring);
+}
+.book-btn:hover,
+.book-btn:focus-visible { border-color: var(--accent); color: var(--accent-text); transform: translateY(-2px); }
+.book-btn:disabled { opacity: .35; cursor: default; transform: none; }
+.book-btn svg { width: 12px; height: 12px; }
+.book-count {
+  min-width: 8ch;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 19px;
+  letter-spacing: .08em;
+  color: var(--muted);
+}
+
+/* ── Tarot Club (engraved deck) ─────────────────────────────── */
 .tarot-row {
   list-style: none;
   margin: 0;
@@ -1239,7 +1567,8 @@ html[data-theme="dark"] .panel::before { border-color: var(--stitch); }
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: clamp(12px, 1.6vw, 20px);
 }
-.tarot-slot { min-width: 0; }
+.tarot-slot { min-width: 0; transition: transform .35s var(--ease-spring); }
+.tarot-slot:hover, .tarot-slot:focus-within { transform: translateY(-5px); }
 .tarot-card {
   position: relative;
   display: block;
@@ -1247,15 +1576,12 @@ html[data-theme="dark"] .panel::before { border-color: var(--stitch); }
   aspect-ratio: 5 / 7;
   padding: 0;
   border: 0;
-  border-radius: 14px;
+  border-radius: 8px;
   background: transparent;
   cursor: pointer;
   perspective: 1100px;
   -webkit-tap-highlight-color: transparent;
-  transition: transform .35s var(--ease-spring);
 }
-.tarot-slot:hover, .tarot-slot:focus-within { transform: translateY(-4px); }
-.tarot-slot { transition: transform .35s var(--ease-spring); }
 .tarot-inner {
   position: absolute;
   inset: 0;
@@ -1273,62 +1599,138 @@ html[data-theme="dark"] .panel::before { border-color: var(--stitch); }
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 15px 13px;
-  border-radius: 14px;
-  border: 1px solid var(--line-strong);
-  background: var(--panel-solid);
-  box-shadow: var(--shadow-sm);
+  gap: 6px;
+  padding: 12px 11px 10px;
+  border-radius: 8px;
+  border: 1px solid #7a6339;
   overflow: hidden;
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
   transition: border-color .3s ease, box-shadow .3s ease;
 }
+
+/* card front: ivory parchment with gilt rules and an engraving */
 .tarot-front {
-  background-image:
-    linear-gradient(165deg, var(--panel-2), var(--panel-solid) 62%);
+  --tarot-ink: #32261a;
+  color: var(--tarot-ink);
+  border-color: #7a6339;
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, .55), transparent 55%),
+    radial-gradient(90% 70% at 50% 100%, rgba(120, 90, 40, .16), transparent 60%),
+    linear-gradient(165deg, #f6efdc, #e9dcbe 68%, #dccba6);
+  box-shadow:
+    inset 0 0 0 3px #f2e8d0,
+    inset 0 0 0 4px rgba(122, 99, 57, .7),
+    0 6px 14px rgba(20, 14, 6, .25);
 }
-html[data-theme="dark"] .tarot-front {
-  background-image:
-    repeating-linear-gradient(45deg, rgba(190, 215, 250, .04) 0 2px, transparent 2px 6px),
-    linear-gradient(165deg, var(--panel-2), var(--panel-solid) 62%);
+.tarot-front::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border: 1px solid rgba(122, 99, 57, .55);
+  border-radius: 4px;
+  pointer-events: none;
 }
-.tarot-card:hover .tarot-face, .tarot-card:focus-visible .tarot-face { border-color: var(--accent); box-shadow: var(--shadow); }
+.tarot-front::after {
+  content: "";
+  position: absolute;
+  inset: 10px;
+  background:
+    linear-gradient(#7a6339, #7a6339) left top / 8px 1px no-repeat,
+    linear-gradient(#7a6339, #7a6339) left top / 1px 8px no-repeat,
+    linear-gradient(#7a6339, #7a6339) right top / 8px 1px no-repeat,
+    linear-gradient(#7a6339, #7a6339) right top / 1px 8px no-repeat,
+    linear-gradient(#7a6339, #7a6339) left bottom / 8px 1px no-repeat,
+    linear-gradient(#7a6339, #7a6339) left bottom / 1px 8px no-repeat,
+    linear-gradient(#7a6339, #7a6339) right bottom / 8px 1px no-repeat,
+    linear-gradient(#7a6339, #7a6339) right bottom / 1px 8px no-repeat;
+  opacity: .6;
+  pointer-events: none;
+}
+.tarot-card:hover .tarot-front,
+.tarot-card:focus-visible .tarot-front { border-color: var(--accent); }
 .tarot-num {
+  position: relative;
+  z-index: 1;
   font-family: var(--font-display);
-  font-size: 20px;
+  font-size: clamp(12px, 1.15vw, 15px);
   line-height: 1;
-  letter-spacing: .06em;
-  color: var(--muted);
+  letter-spacing: .12em;
+  color: #7a6339;
 }
-.tarot-sigil { width: 54px; height: 54px; color: var(--ink); transition: transform .5s var(--ease-spring), color .3s ease; }
-.tarot-card:hover .tarot-sigil { color: var(--accent-text); transform: scale(1.08) rotate(-4deg); }
+.tarot-art {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--tarot-ink);
+}
+.tarot-art svg { display: block; width: 100%; height: 100%; max-height: 100%; }
 .tarot-name {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  padding-top: 5px;
+  border-top: 1px solid rgba(122, 99, 57, .5);
   font-family: var(--font-display);
-  font-size: clamp(14px, 1.35vw, 18px);
+  font-size: clamp(11px, 1.05vw, 14px);
   line-height: 1.1;
-  letter-spacing: .04em;
+  letter-spacing: .05em;
   text-align: center;
-  color: var(--ink);
+  color: #3a2c1a;
 }
+
+/* card back: crimson cloth, gilt frame, aphorism on a cartouche */
 .tarot-back {
   transform: rotateY(180deg);
   justify-content: center;
-  gap: 14px;
-  border-color: var(--accent);
-  background-image:
-    repeating-linear-gradient(45deg, rgba(255, 255, 255, .06) 0 2px, transparent 2px 7px),
-    linear-gradient(160deg, var(--accent), #6f0c1c);
-  color: var(--accent-ink);
+  gap: 12px;
+  padding: 18px 15px;
+  border-color: #c8a34a;
+  background:
+    radial-gradient(70% 55% at 50% 35%, rgba(255, 226, 156, .14), transparent 65%),
+    repeating-linear-gradient(45deg, rgba(255, 214, 130, .07) 0 2px, transparent 2px 7px),
+    repeating-linear-gradient(-45deg, rgba(255, 214, 130, .05) 0 2px, transparent 2px 9px),
+    linear-gradient(160deg, #8d1226, #5c0a16 60%, #3a050d);
+  color: #f3e4bf;
   text-align: center;
+  box-shadow: inset 0 0 0 3px rgba(200, 163, 74, .35), 0 6px 14px rgba(20, 14, 6, .25);
+}
+.tarot-back::before {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border: 1px solid rgba(243, 221, 147, .55);
+  border-radius: 4px;
+  pointer-events: none;
+}
+.tarot-back::after {
+  content: "✦";
+  position: absolute;
+  top: 15px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 14px;
+  color: rgba(243, 221, 147, .75);
 }
 .tarot-aph {
+  position: relative;
+  z-index: 1;
+  padding: 10px 8px;
+  border-top: 1px solid rgba(243, 221, 147, .35);
+  border-bottom: 1px solid rgba(243, 221, 147, .35);
   font-family: var(--font-body);
   font-style: italic;
-  font-size: clamp(14px, 1.25vw, 17px);
+  font-size: clamp(13px, 1.2vw, 16px);
   line-height: 1.45;
 }
 .tarot-sign {
+  position: relative;
+  z-index: 1;
   font-family: var(--font-label);
   font-size: 7px;
   letter-spacing: .18em;
@@ -2081,9 +2483,18 @@ html.reveal-armed .reveal.in {
   .lore-panel p { font-size: 16.5px; }
   .scene-keys { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .scene-key { padding: 16px 14px; }
-  .seq-item { grid-template-columns: 38px minmax(0, 1fr); column-gap: 10px; padding: 10px 12px; }
-  .seq-row { margin-left: calc(var(--rung, 0) * 3px); }
-  .seq-num { font-size: 18px; }
+  .book-scene { padding: 14px 4px 30px; }
+  .book { aspect-ratio: 1.18 / 1; }
+  .leaf-face .seq-item, .page-face { padding: 14px 12px; gap: 5px; }
+  .seq-num { font-size: 30px; }
+  .seq-name { font-size: 19px; }
+  .seq-motto { font-size: 12.5px; line-height: 1.45; }
+  .page-sigil { width: 24px; }
+  .page-sigil.big { width: 44px; }
+  .leaf-face .seq-item > .page-motif { width: 92%; }
+  .page-title { font-size: 20px; }
+  .page-sub, .page-kicker, .page-hint, .page-folio, .colophon-note { font-size: 6px; letter-spacing: .16em; }
+  .book-btn { padding: 9px 12px; }
   .stat { padding: 18px 16px 16px; }
   .stat b { font-size: clamp(32px, 9vw, 46px); }
   .stat-glyph { font-size: 30px; right: 12px; top: 10px; }
@@ -2134,16 +2545,15 @@ html.reveal-armed .reveal.in {
   .room-toggle { font-size: 7px; padding: 8px 10px; }
 }
 
-/* Touch devices: keep sequence mottos readable without hover */
-@media (hover: none) {
-  .seq-motto { max-height: 120px; opacity: 1; margin-top: 5px; }
-}
 
 @media print {
   #roomCanvas, #atmos, #lamp, #pbar, #intro, .nav-shell, #totop, .room-toggle { display: none !important; }
   body::before { display: none; }
   body { color: #000; background: #fff; }
   .panel, .seq-item, .tarot-face, .vid-art { background: #fff !important; box-shadow: none !important; }
+  .book-halo, .book-gutter, .book-controls { display: none !important; }
+  .book, .book-leaf { animation: none !important; transition: none !important; transform: none !important; }
+  .seq-row { position: static; opacity: 1 !important; transform: none !important; }
   .tarot-inner { transform: none !important; }
   .tarot-back { display: none; }
 }

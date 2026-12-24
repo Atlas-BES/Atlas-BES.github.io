@@ -403,26 +403,275 @@ function initSpotlight() {
 }
 
 /* ────────────────────────────────────────────────────────────────
-   8. Sequence Ladder — hover via CSS, tap/click pins a rung open
+   8. Sequence Book — a 3D reliquary tome whose pages turn themselves
    ──────────────────────────────────────────────────────────────── */
-function initSequence() {
-  const items = $$('.seq-item');
-  if (!items.length) return;
+const PAGE_SIGIL = `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+  <circle cx="32" cy="32" r="22" fill="none" stroke="currentColor" stroke-width="1"/>
+  <circle cx="32" cy="32" r="15" fill="none" stroke="currentColor" stroke-width=".7" stroke-dasharray="2 3"/>
+  <path d="M32 6l4.5 21.5L58 32l-21.5 4.5L32 58l-4.5-21.5L6 32l21.5-4.5z" fill="none" stroke="currentColor" stroke-width="1"/>
+  <path d="M32 12l3 17 17 3-17 3-3 17-3-17-17-3 17-3z" fill="currentColor" opacity=".5"/>
+  <circle cx="32" cy="32" r="3.2" fill="currentColor"/>
+</svg>`;
 
-  function setActive(target) {
-    items.forEach((item) => {
-      const on_ = item === target;
-      item.classList.toggle('is-active', on_);
-      item.setAttribute('aria-expanded', on_ ? 'true' : 'false');
-    });
+function initSequence() {
+  const wrap = $('#sequence');
+  if (!wrap) return;
+  const list = $('.sequence-ladder', wrap);
+  if (!list) return;
+  const src = $$('.seq-item', list);
+  if (!src.length) return;
+
+  const rungs = src.map((btn) => ({
+    num: ($('.seq-num', btn)?.textContent || '').trim(),
+    name: ($('.seq-name', btn)?.textContent || '').trim(),
+    motto: ($('.seq-motto', btn)?.textContent || '').trim(),
+    slug: btn.dataset.sequence || '',
+  }));
+  const motifs = window.PHASE_MOTIFS || {};
+  const total = rungs.length;
+  const leafCount = Math.ceil((total + 1) / 2); // last leaf's back is the colophon
+  const lastNum = rungs[total - 1].num;
+
+  // Sanity slips a little further on every page: 0 on the first, 1 by the last.
+  const madnessOf = (idx) => (total > 1 ? Math.min(1, idx / (total - 1)) : 0);
+  const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const rnd = (seed, i, n) => {
+    const x = Math.sin(seed * 12.9898 + i * 78.233 + n * 37.719) * 43758.5453;
+    return x - Math.floor(x);
+  };
+
+  // Letters of a word drift apart as the writer loses his grip.
+  const madText = (text, mad, seed, amp) => {
+    if (mad < .05) return esc(text); // early pages stay plain text (cheap)
+    return text.split(' ').map((word, wi) => {
+    const wr = (rnd(seed, wi, 20) - .5) * amp.wordRot * mad;
+    const wy = (rnd(seed, wi, 21) - .5) * amp.wordY * mad;
+    const glyphs = Array.from(word).map((ch, i) => {
+      const r = (rnd(seed, i + wi * 31, 1) - .5) * amp.rot * mad;
+      const x = (rnd(seed, i + wi * 31, 2) - .5) * amp.x * mad;
+      const y = (rnd(seed, i + wi * 31, 3) - .5) * amp.y * mad;
+      const s = 1 + (rnd(seed, i + wi * 31, 4) - .5) * amp.scale * mad;
+      const err = rnd(seed, i + wi * 31, 5) < amp.err * mad ? ' mad-glyph-err' : '';
+      return `<span class="mad-glyph${err}" style="--r:${r.toFixed(2)}deg;--x:${x.toFixed(1)}px;--y:${y.toFixed(1)}px;--s:${s.toFixed(2)}">${esc(ch)}</span>`;
+    }).join('');
+    return `<span class="mad-word" style="--r:${wr.toFixed(2)}deg;--y:${wy.toFixed(1)}px">${glyphs}</span>`;
+    }).join(' ');
+  };
+
+  // Crimson pen-scratches creeping across the later leaves.
+  const scrawl = (mad, seed) => {
+    if (mad < .34) return '';
+    const strokes = 2 + Math.round(mad * 3);
+    const paths = [];
+    for (let i = 0; i < strokes; i++) {
+      let x = 12 + rnd(seed, i, 11) * 176;
+      let y = 12 + rnd(seed, i, 12) * 176;
+      const pts = [[x, y]];
+      const steps = 4 + Math.round(mad * 4);
+      for (let j = 0; j < steps; j++) {
+        x += (rnd(seed, i * 10 + j, 13) - .5) * 58;
+        y += (rnd(seed, i * 10 + j, 14) - .5) * 46;
+        pts.push([x, y]);
+      }
+      paths.push(`<path d="M${pts.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join(' L')}"/>`);
+    }
+    return `<svg class="page-scrawl" viewBox="0 0 200 200" preserveAspectRatio="none" aria-hidden="true" focusable="false">${paths.join('')}</svg>`;
+  };
+
+  const faceHTML = (r, idx) => {
+    const mad = madnessOf(idx);
+    const nameAmp = { rot: 26, x: 8, y: 11, scale: .42, err: .34, wordRot: 9, wordY: 5 };
+    const mottoAmp = { rot: 12, x: 3, y: 5, scale: .2, err: .22, wordRot: 5, wordY: 3 };
+    const motif = motifs[r.slug] || '';
+    return `
+    <button class="seq-item" type="button" aria-expanded="false" aria-label="${esc(r.num)} — ${esc(r.name)}. ${esc(r.motto)}">
+      ${motif ? `<span class="page-motif" aria-hidden="true">${motif}</span>` : ''}
+      <span class="page-stains" aria-hidden="true"></span>
+      ${scrawl(mad, idx * 13 + 5)}
+      <span class="seq-num" aria-hidden="true">${r.num}</span>
+      <span class="seq-name" aria-hidden="true">${madText(r.name, mad, idx * 7 + 3, nameAmp)}</span>
+      <span class="page-rule" aria-hidden="true"></span>
+      <span class="seq-motto" aria-hidden="true">${madText(r.motto, mad, idx * 11 + 9, mottoAmp)}</span>
+      <span class="page-folio" aria-hidden="true">— ${r.num} —</span>
+    </button>`;
+  };
+
+  const colophonHTML = (mad) => `
+    <button class="seq-item seq-colophon" type="button" aria-expanded="false" aria-label="Finis. Above the gray fog.">
+      <span class="page-stains" aria-hidden="true"></span>
+      ${scrawl(mad, 97)}
+      <span class="colophon-sigil" aria-hidden="true">${PAGE_SIGIL}</span>
+      <span class="colophon-word" aria-hidden="true">FINIS</span>
+      <span class="page-rule" aria-hidden="true"></span>
+      <span class="colophon-note" aria-hidden="true">ABOVE THE GRAY FOG</span>
+    </button>`;
+
+  const scene = document.createElement('div');
+  scene.className = 'book-scene';
+  scene.innerHTML = `
+    <div class="book-halo" aria-hidden="true"></div>
+    <div class="book" id="seqBook">
+      <div class="book-cover" aria-hidden="true"></div>
+      <div class="book-page book-page-right" aria-hidden="true"></div>
+      <div class="book-page book-page-left">
+        <div class="page-face">
+          <span class="page-sigil big" aria-hidden="true">${PAGE_SIGIL}</span>
+          <span class="page-kicker">THE RELIQUARY OF</span>
+          <span class="page-title">THE SEQUENCE</span>
+          <span class="page-rule" aria-hidden="true"></span>
+          <span class="page-sub">Eleven rungs between mud and fog</span>
+          <span class="page-hint" aria-hidden="true">the pages turn themselves</span>
+        </div>
+      </div>
+      <ol class="book-leaves" aria-label="Pages of the Sequence Book"></ol>
+      <div class="book-gutter" aria-hidden="true"></div>
+    </div>`;
+
+  const leavesEl = $('.book-leaves', scene);
+  const leaves = [];
+  for (let k = 0; k < leafCount; k++) {
+    const front = rungs[2 * k] || rungs[total - 1];
+    const back = rungs[2 * k + 1];
+    const li = document.createElement('li');
+    li.className = 'book-leaf';
+    li.style.setProperty('--i', k);
+    const frontIdx = 2 * k;
+    const backIdx = 2 * k + 1;
+    li.innerHTML =
+      `<div class="leaf-face leaf-front" style="--mad:${madnessOf(frontIdx).toFixed(3)}">${faceHTML(front, frontIdx)}</div>` +
+      `<div class="leaf-face leaf-back" style="--mad:${back ? madnessOf(backIdx).toFixed(3) : 1}">${back ? faceHTML(back, backIdx) : colophonHTML(1)}</div>`;
+    leavesEl.appendChild(li);
+    leaves.push(li);
   }
 
-  items.forEach((item) => {
-    item.setAttribute('aria-expanded', item.classList.contains('is-active') ? 'true' : 'false');
-    item.addEventListener('click', () => {
-      setActive(item.classList.contains('is-active') ? null : item);
+  // Swap the flat list for the book, keeping the controls that follow it.
+  list.remove();
+  wrap.insertBefore(scene, wrap.querySelector('.book-controls'));
+
+  const count = $('#book-count');
+  const prevBtn = $('[data-book="prev"]', wrap);
+  const nextBtn = $('[data-book="next"]', wrap);
+  const HOLD = 2800;      // ms a spread rests before the next page turns
+  const RESET_GAP = 230;  // ms between leaves riffling back at the end
+
+  let t = 0;              // number of leaves turned
+  let timer = null;
+  let paused = false;
+  let inView = true;
+  let resetting = false;
+
+  function render() {
+    leaves.forEach((leaf, k) => {
+      const turned = k < t;
+      leaf.classList.toggle('is-turned', turned);
+      const frontBtn = $('.seq-item', $('.leaf-front', leaf));
+      const backBtn = $('.seq-item', $('.leaf-back', leaf));
+      const visible = [
+        [frontBtn, k === t],          // open right-hand page
+        [backBtn, turned && k === t - 1], // open left-hand page
+      ];
+      visible.forEach(([btn, on_]) => {
+        btn.tabIndex = on_ ? 0 : -1;
+        btn.classList.toggle('is-active', on_);
+        btn.setAttribute('aria-expanded', on_ ? 'true' : 'false');
+        if (on_) btn.setAttribute('aria-current', 'true');
+        else btn.removeAttribute('aria-current');
+      });
+    });
+    if (count) {
+      const label = t >= leafCount ? 'FINIS' : rungs[Math.min(t * 2, total - 1)].num;
+      count.textContent = `${label} / ${lastNum}`;
+    }
+  }
+
+  function turnNext() {
+    if (t >= leafCount) return false;
+    t += 1; render(); return true;
+  }
+  function turnPrev() {
+    if (t <= 0) return false;
+    t -= 1; render(); return true;
+  }
+
+  function riffleBack() {
+    if (t <= 0) { resetting = false; schedule(600); return; }
+    turnPrev();
+    timer = setTimeout(riffleBack, RESET_GAP);
+  }
+
+  function schedule(delay = HOLD) {
+    clearTimeout(timer);
+    timer = setTimeout(tick, delay);
+  }
+
+  function tick() {
+    if (resetting) { riffleBack(); return; }
+    if (paused || !inView || reducedMotion.matches) { schedule(900); return; }
+    if (t < leafCount) {
+      turnNext();
+      schedule(HOLD);
+    } else {
+      resetting = true;
+      riffleBack();
+    }
+  }
+
+  function manual(fn) {
+    resetting = false;
+    clearTimeout(timer);
+    fn();
+    schedule(HOLD);
+  }
+
+  // Click a page: right-hand page turns forward, left-hand page turns back.
+  leaves.forEach((leaf, k) => {
+    on($('.seq-item', $('.leaf-front', leaf)), 'click', () => {
+      if (k === t) manual(turnNext);
+    });
+    on($('.seq-item', $('.leaf-back', leaf)), 'click', () => {
+      if (k === t - 1) manual(turnPrev);
     });
   });
+
+  on(prevBtn, 'click', () => manual(turnPrev));
+  on(nextBtn, 'click', () => manual(turnNext));
+
+  on(wrap, 'keydown', (e) => {
+    const dir = (e.key === 'ArrowRight' || e.key === 'ArrowDown') ? 1
+              : (e.key === 'ArrowLeft' || e.key === 'ArrowUp') ? -1 : 0;
+    if (!dir) return;
+    e.preventDefault();
+    manual(() => (dir > 0 ? turnNext() : turnPrev()));
+  });
+
+  // The book rests while a reader is looking closely at it.
+  scene.addEventListener('pointerenter', () => { paused = true; clearTimeout(timer); });
+  scene.addEventListener('pointerleave', () => { paused = false; schedule(1200); });
+  scene.addEventListener('focusin', () => { paused = true; clearTimeout(timer); });
+  scene.addEventListener('focusout', (e) => {
+    if (!scene.contains(e.relatedTarget)) { paused = false; schedule(1200); }
+  });
+
+  // Idle animations (float, halo pulse) only run while the book is on screen.
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver((entries) => {
+      inView = entries[0].isIntersecting;
+      scene.classList.toggle('is-live', inView);
+      if (inView) schedule(900); else clearTimeout(timer);
+    }, { threshold: 0.3 });
+    io.observe(scene);
+  } else {
+    scene.classList.add('is-live');
+  }
+
+  // Don't flip pages in a tab nobody is looking at.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) clearTimeout(timer);
+    else if (inView && !paused) schedule(900);
+  });
+
+  render();
+  if (!reducedMotion.matches) schedule(1600);
 }
 
 /* ────────────────────────────────────────────────────────────────
@@ -431,6 +680,13 @@ function initSequence() {
 function initTarot() {
   const cards = $$('.tarot-card');
   if (!cards.length) return;
+
+  const art = window.TAROT_ART || {};
+  cards.forEach((card) => {
+    const slot = $('.tarot-art', card);
+    const svg = art[card.dataset.tarotId];
+    if (slot && svg) slot.innerHTML = svg;
+  });
 
   function setFlipped(target, flipped) {
     if (!target) return;

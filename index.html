@@ -310,15 +310,15 @@
           </div>
         </div>
 
-        <!-- ── Sequence Ladder ── -->
+        <!-- ── Sequence Book ── -->
         <div class="ladder-wrap" id="sequence">
           <header class="sub-head reveal">
-            <p class="eyebrow">INTERACTIVE · ELEVEN RUNGS</p>
-            <h3 class="sub-title">THE SEQUENCE LADDER</h3>
-            <p class="sub-lead">Every rung between the mud and the fog. Hover or tap one and the ladder handles the rest.</p>
+            <p class="eyebrow">INTERACTIVE · ELEVEN PAGES</p>
+            <h3 class="sub-title">THE SEQUENCE BOOK</h3>
+            <p class="sub-lead">Every rung between the mud and the fog, bound in one tome that turns its own pages. Rest your hand on it, or step in with the controls.</p>
           </header>
 
-          <ol class="sequence-ladder reveal" aria-label="Sequence ladder, Mortal to The Fool">
+          <ol class="sequence-ladder reveal" aria-label="Sequence book, Mortal to The Fool">
             <li class="seq-row" style="--rung:0">
               <button class="seq-item" type="button" data-sequence="mortal" data-seq="0" aria-expanded="false">
                 <span class="seq-num" aria-hidden="true">I</span>
@@ -397,6 +397,18 @@
               </button>
             </li>
           </ol>
+
+          <div class="book-controls reveal">
+            <button class="book-btn" type="button" data-book="prev" aria-label="Previous page">
+              <svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M7.5 2 3.5 6l4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>
+              Prev
+            </button>
+            <span class="book-count" id="book-count" role="status" aria-live="polite">I / XI</span>
+            <button class="book-btn" type="button" data-book="next" aria-label="Next page">
+              Next
+              <svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M4.5 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></svg>
+            </button>
+          </div>
         </div>
 
         <!-- ── Tarot Club ── -->
@@ -413,7 +425,7 @@
                 <span class="tarot-inner">
                   <span class="tarot-face tarot-front">
                     <span class="tarot-num">0</span>
-                    <svg class="tarot-sigil" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><circle cx="23" cy="25" r="15" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="41" cy="9" r="3.4" fill="currentColor"/></svg>
+                    <span class="tarot-art" aria-hidden="true"></span>
                     <span class="tarot-name">The Fool</span>
                   </span>
                   <span class="tarot-face tarot-back" aria-hidden="true">
@@ -428,7 +440,7 @@
                 <span class="tarot-inner">
                   <span class="tarot-face tarot-front">
                     <span class="tarot-num">I</span>
-                    <svg class="tarot-sigil" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2"><path d="M24 6v36M6 24h36"/><circle cx="24" cy="24" r="8"/><circle cx="24" cy="24" r="2.4" fill="currentColor" stroke="none"/></g></svg>
+                    <span class="tarot-art" aria-hidden="true"></span>
                     <span class="tarot-name">The Magician</span>
                   </span>
                   <span class="tarot-face tarot-back" aria-hidden="true">
@@ -443,7 +455,7 @@
                 <span class="tarot-inner">
                   <span class="tarot-face tarot-front">
                     <span class="tarot-num">XII</span>
-                    <svg class="tarot-sigil" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M10 9h28M24 9v19M13 41l11-13 11 13"/><circle cx="24" cy="33" r="3.2" fill="currentColor" stroke="none"/></g></svg>
+                    <span class="tarot-art" aria-hidden="true"></span>
                     <span class="tarot-name">The Hanged Man</span>
                   </span>
                   <span class="tarot-face tarot-back" aria-hidden="true">
@@ -458,7 +470,7 @@
                 <span class="tarot-inner">
                   <span class="tarot-face tarot-front">
                     <span class="tarot-num">IX</span>
-                    <svg class="tarot-sigil" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="miter"><path d="M24 5v7M17 12h14l4 9v19H13V21z"/><path d="M24 21v11"/><circle cx="24" cy="26" r="2.6" fill="currentColor" stroke="none"/></g></svg>
+                    <span class="tarot-art" aria-hidden="true"></span>
                     <span class="tarot-name">The Hermit</span>
                   </span>
                   <span class="tarot-face tarot-back" aria-hidden="true">
@@ -473,7 +485,7 @@
                 <span class="tarot-inner">
                   <span class="tarot-face tarot-front">
                     <span class="tarot-num">XIII</span>
-                    <svg class="tarot-sigil" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M14 42V14a10 10 0 0 1 20 0v28"/><path d="M24 42V20"/><path d="M6 42h36"/><circle cx="30" cy="30" r="2" fill="currentColor" stroke="none"/></g></svg>
+                    <span class="tarot-art" aria-hidden="true"></span>
                     <span class="tarot-name">Death</span>
                   </span>
                   <span class="tarot-face tarot-back" aria-hidden="true">
@@ -488,7 +500,7 @@
                 <span class="tarot-inner">
                   <span class="tarot-face tarot-front">
                     <span class="tarot-num">XVIII</span>
-                    <svg class="tarot-sigil" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M32 8a17 17 0 1 0 0 32" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><circle cx="37" cy="13" r="2.6" fill="currentColor"/></svg>
+                    <span class="tarot-art" aria-hidden="true"></span>
                     <span class="tarot-name">The Moon</span>
                   </span>
                   <span class="tarot-face tarot-back" aria-hidden="true">
@@ -503,7 +515,7 @@
                 <span class="tarot-inner">
                   <span class="tarot-face tarot-front">
                     <span class="tarot-num">XVII</span>
-                    <svg class="tarot-sigil" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="miter"><path d="M24 5l4.6 14.4L43 24l-14.4 4.6L24 43l-4.6-14.4L5 24l14.4-4.6z"/><circle cx="24" cy="24" r="2.8" fill="currentColor" stroke="none"/></g></svg>
+                    <span class="tarot-art" aria-hidden="true"></span>
                     <span class="tarot-name">The Star</span>
                   </span>
                   <span class="tarot-face tarot-back" aria-hidden="true">
@@ -518,7 +530,7 @@
                 <span class="tarot-inner">
                   <span class="tarot-face tarot-front">
                     <span class="tarot-num">X</span>
-                    <svg class="tarot-sigil" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="24" cy="24" r="16"/><circle cx="24" cy="24" r="4" fill="currentColor" stroke="none"/><path d="M24 8v9M24 31v9M8 24h9M31 24h9M13 13l6.4 6.4M34.6 34.6 28 28M34.6 13 28 20M13 34.6 20 28"/></g></svg>
+                    <span class="tarot-art" aria-hidden="true"></span>
                     <span class="tarot-name">Wheel of Fortune</span>
                   </span>
                   <span class="tarot-face tarot-back" aria-hidden="true">
@@ -797,6 +809,8 @@
   <script src="void-scene.js?v=4" defer></script>
   <script src="birds.js?v=4" defer></script>
   <script src="effects.js?v=4" defer></script>
+  <script src="assets/motifs.js?v=4" defer></script>
+  <script src="assets/tarot-art.js?v=4" defer></script>
   <script src="app.js?v=4" defer></script>
 </body>
 </html>
