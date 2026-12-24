@@ -1075,7 +1075,7 @@ html[data-theme="dark"] .panel::before { border-color: var(--stitch); }
 }
 .panel-label::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 
-/* ── Chapter I · The Line ───────────────────────────────────── */
+/* ── Chapter II · The Line ───────────────────────────────────── */
 .lore-grid { display: grid; gap: clamp(18px, 2.4vw, 28px); margin-bottom: clamp(60px, 7vw, 100px); }
 .lore-panel { padding: clamp(24px, 3.2vw, 44px); }
 .lore-panel p {
@@ -1376,7 +1376,7 @@ html[data-theme="dark"] .tarot-front {
 .pg:active { transform: scale(.96); }
 .pg-num { font-family: var(--font-label); font-size: 8.5px; letter-spacing: .2em; color: var(--muted); }
 
-/* ── Chapter II · Fog Board teaser ──────────────────────────── */
+/* ── Chapter III · Fog Board teaser ──────────────────────────── */
 .teaser {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
@@ -1430,7 +1430,7 @@ html[data-theme="dark"] .tarot-front {
 .tb-piece.p5 { left: 81.25%; top: 18.75%; animation-delay: -4.2s; }
 .teaser-caption { margin: 0; font-family: var(--font-label); font-size: 8px; letter-spacing: .22em; color: var(--muted); }
 
-/* ── Chapter III · The Ledger ───────────────────────────────── */
+/* ── Chapter IV · The Ledger ───────────────────────────────── */
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1482,7 +1482,7 @@ html[data-theme="dark"] .tarot-front {
 .stat:hover .stat-glyph { transform: rotate(90deg) scale(1.12); opacity: .26; }
 .stat.pulse b { animation: statPulse .75s var(--ease-spring); }
 
-/* ── Chapter IV · The Archive (repos) ───────────────────────── */
+/* ── Chapter I · The Archive (repos) ───────────────────────── */
 .proj-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
