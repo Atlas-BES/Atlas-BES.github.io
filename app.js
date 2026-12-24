@@ -435,18 +435,89 @@ const MAGGOT_RUNS = [
   { d: 'M140 130C140 45 240 30 300 30 360 30 460 45 460 130 460 215 360 230 300 230 240 230 140 215 140 130Z', dur: '26s', begin: '-12s', scale: .75 },
 ];
 
-function initMaggots() {
-  const svg = $('.hero-maggots');
-  if (!svg) return;
-  if (reducedMotion.matches) return;
-  svg.innerHTML = MAGGOT_RUNS.map((m) => `
+function renderMaggots(svg, runs) {
+  svg.innerHTML = runs.map((m) => `
     <g class="maggot">
-      <g transform="scale(${m.scale})">
+      <g transform="scale(${m.scale.toFixed(2)})">
         <path class="maggot-body" d="${MAGGOT_BODY}"/>
         <path class="maggot-seg" d="${MAGGOT_SEG}"/>
       </g>
       <animateMotion dur="${m.dur}" begin="${m.begin}" repeatCount="indefinite" rotate="auto" keyPoints="0;1;0" keyTimes="0;.5;1" calcMode="linear" path="${m.d}"/>
     </g>`).join('');
+}
+
+function initMaggots() {
+  const svg = $('.hero-maggots');
+  const core = $('.hero-core');
+  const stage = svg && svg.closest('.hero-stage');
+  if (!svg || !core || !stage) return;
+  if (reducedMotion.matches) return;
+
+  // Measure the real rendered glyphs (the display font's metrics differ
+  // from any hard-coded guess), then lay the runs along their boxes.
+  function build() {
+    const sr = stage.getBoundingClientRect();
+    if (!sr.width || !sr.height) return;
+    const kx = 600 / sr.width;
+    const ky = 260 / sr.height;
+    const node = Array.from(core.childNodes).find((n) => n.nodeType === 3 && n.textContent.trim());
+    const runs = [];
+
+    if (node) {
+      const text = node.textContent;
+      const rects = [];
+      for (let i = 0; i < text.length; i++) {
+        if (!text[i].trim()) continue;
+        const range = document.createRange();
+        range.setStart(node, i);
+        range.setEnd(node, i + 1);
+        const r = range.getBoundingClientRect();
+        if (!r.width || !r.height) continue;
+        rects.push(r);
+        const x0 = (r.left - sr.left) * kx + r.width * kx * .12;
+        const x1 = (r.right - sr.left) * kx - r.width * kx * .12;
+        const yT = (r.top - sr.top) * ky + r.height * ky * .1;
+        const yB = (r.bottom - sr.top) * ky - r.height * ky * .08;
+        const f = (n) => n.toFixed(1);
+        // climb up each side of the letter, crawl across its crown
+        runs.push({ d: `M${f(x0)} ${f(yB)}L${f(x0)} ${f(yT)}`, dur: `${(3.4 + (i % 4) * .5).toFixed(1)}s`, begin: `-${(i * .7 + .2).toFixed(1)}s`, scale: .62 + (i % 3) * .12 });
+        runs.push({ d: `M${f(x1)} ${f(yB)}L${f(x1)} ${f(yT)}`, dur: `${(3.8 + (i % 3) * .5).toFixed(1)}s`, begin: `-${(i * .9 + 1.1).toFixed(1)}s`, scale: .56 + (i % 3) * .12 });
+        runs.push({ d: `M${f(x0)} ${f(yT)}L${f(x1)} ${f(yT)}`, dur: `${(2.9 + (i % 3) * .4).toFixed(1)}s`, begin: `-${(i * 1.3 + .5).toFixed(1)}s`, scale: .52 });
+        // one climbs the baseline under the letter
+        runs.push({ d: `M${f(x1)} ${f(yB)}L${f(x0)} ${f(yB)}`, dur: `${(3.1 + (i % 2) * .5).toFixed(1)}s`, begin: `-${(i * 1.1 + 2).toFixed(1)}s`, scale: .58 });
+      }
+      if (rects.length) {
+        const f = (n) => n.toFixed(1);
+        const left = (Math.min(...rects.map((r) => r.left)) - sr.left) * kx;
+        const right = (Math.max(...rects.map((r) => r.right)) - sr.left) * kx;
+        const top = (Math.min(...rects.map((r) => r.top)) - sr.top) * ky;
+        const bottom = (Math.max(...rects.map((r) => r.bottom)) - sr.top) * ky;
+        runs.push({ d: `M${f(left)} ${f(bottom + 4)}L${f(right)} ${f(bottom + 4)}`, dur: '17s', begin: '-4s', scale: .7 });
+        runs.push({ d: `M${f(right)} ${f(top - 4)}L${f(left)} ${f(top - 4)}`, dur: '15s', begin: '-8s', scale: .65 });
+        const cx = (left + right) / 2;
+        const cy = (top + bottom) / 2;
+        const rx = (right - left) / 2 + 18;
+        const ry = (bottom - top) / 2 + 18;
+        runs.push({
+          d: `M${f(cx - rx)} ${f(cy)}C${f(cx - rx)} ${f(cy - ry)} ${f(cx + rx)} ${f(cy - ry)} ${f(cx + rx)} ${f(cy)}C${f(cx + rx)} ${f(cy + ry)} ${f(cx - rx)} ${f(cy + ry)} ${f(cx - rx)} ${f(cy)}Z`,
+          dur: '26s', begin: '-12s', scale: .68,
+        });
+      }
+    }
+
+    renderMaggots(svg, runs.length ? runs : MAGGOT_RUNS);
+  }
+
+  build();
+  // Re-measure once the display font has actually landed and on resize.
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => build()).catch(() => {});
+  }
+  let rt = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(rt);
+    rt = setTimeout(() => { if (!reducedMotion.matches) build(); }, 180);
+  });
 }
 
 /* ────────────────────────────────────────────────────────────────
@@ -525,6 +596,14 @@ function initSequence() {
     return `<svg class="page-scrawl" viewBox="0 0 200 200" preserveAspectRatio="none" aria-hidden="true" focusable="false">${paths.join('')}</svg>`;
   };
 
+  // Whispered names that soak into the parchment behind every page.
+  const WHISPER_LINE = 'Hornacis… Flegrea… Hornacis… Flegrea… Hornacis… Flegrea… Hornacis… Flegrea…';
+  const whisperHTML = () => {
+    let rows = '';
+    for (let i = 0; i < 18; i++) rows += `<span>${WHISPER_LINE}</span>`;
+    return `<span class="page-whisper" aria-hidden="true">${rows}</span>`;
+  };
+
   const faceHTML = (r, idx) => {
     const mad = madnessOf(idx);
     const nameAmp = { rot: 26, x: 8, y: 11, scale: .42, err: .34, wordRot: 9, wordY: 5 };
@@ -532,6 +611,7 @@ function initSequence() {
     const motif = motifs[r.slug] || '';
     return `
     <button class="seq-item" type="button" aria-expanded="false" aria-label="${esc(r.num)} — ${esc(r.name)}. ${esc(r.motto)}">
+      ${whisperHTML()}
       ${motif ? `<span class="page-motif" aria-hidden="true">${motif}</span>` : ''}
       <span class="page-stains" aria-hidden="true"></span>
       ${scrawl(mad, idx * 13 + 5)}
@@ -545,6 +625,7 @@ function initSequence() {
 
   const colophonHTML = (mad) => `
     <button class="seq-item seq-colophon" type="button" aria-expanded="false" aria-label="Finis. Above the gray fog.">
+      ${whisperHTML()}
       <span class="page-stains" aria-hidden="true"></span>
       ${scrawl(mad, 97)}
       <span class="colophon-sigil" aria-hidden="true">${PAGE_SIGIL}</span>
@@ -562,6 +643,7 @@ function initSequence() {
       <div class="book-page book-page-right" aria-hidden="true"></div>
       <div class="book-page book-page-left">
         <div class="page-face">
+          ${whisperHTML()}
           <span class="page-sigil big" aria-hidden="true">${PAGE_SIGIL}</span>
           <span class="page-kicker">THE RELIQUARY OF</span>
           <span class="page-title">THE SEQUENCE</span>

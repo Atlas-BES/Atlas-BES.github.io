@@ -1411,6 +1411,35 @@ html[data-theme="dark"] .panel::before { border-color: var(--stitch); }
 .leaf-face .seq-item > .page-scrawl { position: absolute; inset: 5%; z-index: 2; pointer-events: none; width: 90%; height: 90%; opacity: calc(var(--mad, 0) * .78); }
 
 /* ink stains and crimson pen-scratches */
+/* whispered names soaked into the parchment */
+.page-whisper {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0;
+  overflow: hidden;
+  transform: rotate(-8deg) scale(1.06);
+  pointer-events: none;
+  white-space: nowrap;
+  font-family: var(--font-body);
+  font-style: italic;
+  font-size: clamp(13px, 1.7vw, 22px);
+  line-height: 1.35;
+  letter-spacing: .04em;
+  color: #6b5837;
+  opacity: calc(.16 + var(--mad, 0) * .10);
+  mix-blend-mode: multiply;
+  user-select: none;
+}
+.leaf-face .seq-item > .page-whisper { position: absolute; inset: 0; z-index: 0; }
+.page-whisper span { display: block; }
+.page-whisper span:nth-child(even) { transform: translateX(-11%); }
+.page-whisper span:nth-child(3n) { transform: translateX(7%); }
+.page-face .page-whisper { z-index: 0; }
+
 .page-stains {
   background:
     radial-gradient(34% 26% at 16% 24%, rgba(96, 66, 24, .20), transparent 70%),
