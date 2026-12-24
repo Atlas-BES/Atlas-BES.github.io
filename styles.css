@@ -1429,8 +1429,8 @@ html[data-theme="dark"] .panel::before { border-color: var(--stitch); }
   font-size: clamp(13px, 1.7vw, 22px);
   line-height: 1.35;
   letter-spacing: .04em;
-  color: #6b5837;
-  opacity: calc(.16 + var(--mad, 0) * .10);
+  color: #4f3d20;
+  opacity: calc(.30 + var(--mad, 0) * .12);
   mix-blend-mode: multiply;
   user-select: none;
 }
