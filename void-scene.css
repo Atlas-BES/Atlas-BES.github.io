@@ -128,6 +128,15 @@ html[data-theme="dark"] .void-vignette {
   100% { opacity: 1; }
 }
 
+/* The fog breath re-blends the whole viewport over the canvas every frame.
+   While the scene itself is paused (FOG · OFF, or before the scene has
+   booted) that is pure compositor work for no visible change, so the
+   animation idles with the loop. */
+body:not(.has-room) .void-fog,
+html[data-theme] body[data-room-off="1"] .void-fog {
+  animation-play-state: paused;
+}
+
 /* ── Standalone preview base (void-demo.html only) ─────────────── */
 body.void-demo {
   margin: 0;

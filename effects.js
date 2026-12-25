@@ -121,7 +121,10 @@
     particles: [], ripples: [],
     raf: 0, running: false, lastFrame: 0, dirty: true, fxDrawn: false, fxPrev: null,
     trailOnly: false,
-    scrollDirty: true, ratio: 0, lastRatioSent: -1, activeStage: -1, pageIdle: false, magnetsDirty: true,
+    scrollDirty: true, ratio: 0, lastRatioSent: -1, lastProgressRatio: -1, progressIdle: false,
+    activeStage: -1, pageIdle: false, magnetsDirty: true,
+    tiltDirty: false, tiltTarget: null,
+    heroRectPending: false, magnetRectPending: false,
     hasPbar: false, scrollIdle: false, maxScroll: 1,
     lastMilestone: -1, milestonesFired: [false, false, false, false], lastToastAt: 0, toastTimer: 0,
     tarotPick: 0, tarotOrder: [],
@@ -129,7 +132,8 @@
     transitionBusy: false,
     progressEl: null, railEl: null, railStages: [], railFill: null,
     tarotEl: null, tarotNodes: null, curtainEl: null, fogEl: null,
-    heroEl: null, heroName: null, heroScanEl: null, heroScanTimer: 0,
+    heroEl: null, heroName: null, heroScanEl: null, heroScanTimer: 0, heroScanHide: 0,
+    heroScanArmed: false, heroScanObserver: null,
     heroRect: null, heroRectDirty: true, heroVisible: true,
     spot: { x: 0, y: 0, tx: 0, ty: 0, active: false, was: false },
     tiltEl: null, tiltGlare: null, tiltRect: null,
@@ -166,6 +170,9 @@
       resetTilt();
       if (state.heroEl) state.heroEl.classList.remove('dopa-spot-on');
     }
+    /* the overlay canvas is display:none outside rich mode, so only allocate
+       (or re-allocate at the new DPR) when it can actually be painted into */
+    if (state.canvas) resizeCanvas();
   }
 
   function readColors() {
@@ -219,6 +226,26 @@
     var need = state.dirty;
     state.dirty = false;
 
+    /* pointer work is batched to the frame: one rect read pass and one tilt
+       pass per animation frame, however many pointermove events arrived.
+       Reads run before any style write below so a frame never forces layout
+       in the middle of its own writes. */
+    if (state.rich && state.fine) {
+      if (state.heroRectDirty && state.heroRectPending) {
+        state.heroRectPending = false;
+        refreshHeroRect();
+      }
+      if (state.magnetsDirty && state.magnetRectPending) {
+        state.magnetRectPending = false;
+        refreshMagnetRects();
+        state.magnetsDirty = false;
+      }
+    }
+    if (state.tiltDirty) {
+      state.tiltDirty = false;
+      updateTilt();
+    }
+
     if (state.scrollDirty) {
       state.scrollDirty = false;
       processScroll(now);
@@ -243,15 +270,19 @@
   function resizeCanvas() {
     state.w = Math.max(1, window.innerWidth || root.clientWidth || 1);
     state.h = Math.max(1, window.innerHeight || root.clientHeight || 1);
-    /* thin ink strokes on a full-viewport overlay do not need >1x pixels */
-    state.dpr = Math.min(window.devicePixelRatio || 1, 1);
-    if (state.canvas) {
-      state.canvas.width = Math.round(state.w * state.dpr);
-      state.canvas.height = Math.round(state.h * state.dpr);
-    }
     /* resizing the backing store clears it: the dirty-rect memory is stale */
     state.fxPrev = null;
     state.fxDrawn = false;
+    /* outside rich mode the canvas is display:none: skip allocating a
+       viewport-sized backing store nobody paints into */
+    if (!state.canvas || !state.rich) { state.dpr = 1; return; }
+    /* crisp ink on hi-dpi screens: backing store = CSS size × min(dpr, 2) */
+    state.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var bw = Math.round(state.w * state.dpr);
+    var bh = Math.round(state.h * state.dpr);
+    /* assigning width/height reallocates and clears: only write real changes */
+    if (state.canvas.width !== bw) state.canvas.width = bw;
+    if (state.canvas.height !== bh) state.canvas.height = bh;
   }
 
   /* ── DOM creation ─────────────────────────────────────────────── */
@@ -377,7 +408,25 @@
       wrap.setAttribute('aria-hidden', 'true');
       wrap.innerHTML = '<div class="dopa-marquee-track"><span class="dopa-marquee-group">' + group + '</span><span class="dopa-marquee-group" aria-hidden="true">' + group + '</span></div>';
       slot.appendChild(wrap);
+      watchMarquee(wrap);
     }
+  }
+
+  /* the infinite marquee is the last forever-running animation: pause it
+     whenever its slot leaves the viewport */
+  var marqueeObserver = null;
+  function watchMarquee(wrap) {
+    if (!('IntersectionObserver' in window)) return;
+    var track = wrap.querySelector('.dopa-marquee-track');
+    if (!track) return;
+    if (!marqueeObserver) {
+      marqueeObserver = new IntersectionObserver(function (entries) {
+        for (var i = 0; i < entries.length; i++) {
+          entries[i].target.classList.toggle('is-paused', !entries[i].isIntersecting);
+        }
+      }, { rootMargin: '60px' });
+    }
+    try { marqueeObserver.observe(track); } catch (e) {}
   }
 
   function ensureFxDom() {
@@ -614,8 +663,14 @@
     } else {
       if (!state.progressEl) createProgress();
       if (state.progressEl) {
-        state.progressEl.style.setProperty('--dopa-progress', ratio.toFixed(4));
-        state.progressEl.classList.toggle('is-idle', idle);
+        if (ratio !== state.lastProgressRatio) {
+          state.lastProgressRatio = ratio;
+          state.progressEl.style.setProperty('--dopa-progress', ratio.toFixed(4));
+        }
+        if (idle !== state.progressIdle) {
+          state.progressIdle = idle;
+          state.progressEl.classList.toggle('is-idle', idle);
+        }
       }
     }
 
@@ -693,36 +748,72 @@
     return moving;
   }
 
-  function initHeroScan() {
-    if (!state.heroName || state.heroScanTimer) return;
-    if (state.reduced || state.lowPower) return;
-    if ('IntersectionObserver' in window && state.heroEl) {
-      try {
-        new IntersectionObserver(function (entries) {
-          state.heroVisible = !!entries[0].isIntersecting;
-        }, { rootMargin: '80px' }).observe(state.heroEl);
-      } catch (e) {}
-    }
-    function pulse() {
-      if (state.reduced || state.lowPower) {
-        if (state.heroScanTimer) { clearInterval(state.heroScanTimer); state.heroScanTimer = 0; }
-        return;
+  function heroScanPulse() {
+    if (state.reduced || state.lowPower) { stopHeroScan(); return; }
+    if (document.hidden || !state.heroVisible) return;
+    var hn = state.heroName;
+    if (!hn) return;
+    hn.classList.remove('dopa-scanning');
+    /* restart the one-shot animation on the next frame instead of reading
+       offsetWidth, which forces a synchronous layout */
+    requestAnimationFrame(function () {
+      if (!state.reduced && !state.lowPower && !document.hidden && state.heroVisible) {
+        hn.classList.add('dopa-scanning');
       }
-      if (document.hidden || !state.heroVisible) return;
-      var hn = state.heroName;
-      if (!hn || !hn.offsetParent) return;
+    });
+    if (state.heroScanHide) clearTimeout(state.heroScanHide);
+    state.heroScanHide = setTimeout(function () {
+      state.heroScanHide = 0;
       hn.classList.remove('dopa-scanning');
-      void hn.offsetWidth;
-      hn.classList.add('dopa-scanning');
-      setTimeout(function () { hn.classList.remove('dopa-scanning'); }, 780);
+    }, 780);
+  }
+
+  function stopHeroScan() {
+    if (state.heroScanTimer) { clearInterval(state.heroScanTimer); state.heroScanTimer = 0; }
+    if (state.heroScanHide) { clearTimeout(state.heroScanHide); state.heroScanHide = 0; }
+    if (state.heroName) state.heroName.classList.remove('dopa-scanning');
+  }
+
+  /* the scan interval only exists while the hero is on screen and the tab visible */
+  function syncHeroScanTimer() {
+    if (!state.heroName) return;
+    var wanted = !state.reduced && !state.lowPower && !document.hidden && state.heroVisible;
+    if (wanted) {
+      if (!state.heroScanTimer) state.heroScanTimer = setInterval(heroScanPulse, 7200);
+      if (!state.heroScanArmed) {
+        state.heroScanArmed = true;
+        setTimeout(heroScanPulse, 1400);
+      }
+    } else {
+      stopHeroScan();
     }
-    setTimeout(pulse, 1400);
-    state.heroScanTimer = setInterval(pulse, 7200);
+  }
+
+  function initHeroScan() {
+    if (!state.heroName) return;
+    stopHeroScan();
+    if (!state.reduced && !state.lowPower && 'IntersectionObserver' in window &&
+      state.heroEl && !state.heroScanObserver) {
+      try {
+        /* one observer for the lifetime of the page: the scan timer pauses
+           whenever the hero leaves the viewport */
+        state.heroScanObserver = new IntersectionObserver(function (entries) {
+          state.heroVisible = !!entries[0].isIntersecting;
+          syncHeroScanTimer();
+        }, { rootMargin: '80px' });
+        state.heroScanObserver.observe(state.heroEl);
+      } catch (e) { state.heroScanObserver = null; }
+    }
+    syncHeroScanTimer();
   }
 
   /* ── tilt + glare ────────────────────────────────────────────── */
   function ensureGlare(card) {
-    if (getComputedStyle(card).position === 'static') card.classList.add('dopa-tilt-host');
+    /* getComputedStyle forces a style recalc: resolve the host class once */
+    if (card.dataset.dopaHost !== '1') {
+      if (getComputedStyle(card).position === 'static') card.classList.add('dopa-tilt-host');
+      card.dataset.dopaHost = '1';
+    }
     card.classList.add('dopa-tiltable');
     var glare = card.querySelector(':scope > .dopa-glare');
     if (!glare) {
@@ -735,6 +826,7 @@
   }
 
   function resetTilt() {
+    state.tiltTarget = null;
     var card = state.tiltEl;
     if (!card) return;
     card.classList.remove('dopa-tilting');
@@ -744,9 +836,9 @@
     state.tiltRect = null;
   }
 
-  function updateTilt(e) {
+  function updateTilt() {
     if (!state.rich || !state.fine || state.reduced) return;
-    var target = e.target;
+    var target = state.tiltTarget;
     var card = target && target.closest ? target.closest(TILT_SEL) : null;
     if (card && card.classList.contains('reveal') && !card.classList.contains('in')) card = null;
     if (card === state.tiltEl) {
@@ -763,8 +855,8 @@
     /* read the rect once per hover instead of on every pointermove */
     var r = state.tiltRect || (state.tiltRect = card.getBoundingClientRect());
     if (r.width < 2 || r.height < 2) return;
-    var px = clamp((e.clientX - r.left) / r.width, 0, 1);
-    var py = clamp((e.clientY - r.top) / r.height, 0, 1);
+    var px = clamp((state.pointer.x - r.left) / r.width, 0, 1);
+    var py = clamp((state.pointer.y - r.top) / r.height, 0, 1);
     var max = card.matches('.tarot-card, .stat') ? 4.4 : 6.6;
     var rx = (-(py - 0.5) * max).toFixed(2);
     var ry = ((px - 0.5) * max).toFixed(2);
@@ -775,13 +867,20 @@
 
   /* ── magnetic pull ───────────────────────────────────────────── */
   function refreshMagnets() {
+    /* magnets are hover-only: skip the query + rect reads entirely on touch
+       and under reduced-motion / low-power */
+    if (!state.rich || !state.fine) {
+      state.magnetItems = [];
+      state.magnetsDirty = false;
+      return;
+    }
     var nodes = doc.querySelectorAll(MAGNET_SEL);
     var items = [];
     for (var i = 0; i < nodes.length; i++) {
       var n = nodes[i];
       if (!n || n.disabled) continue;
       if (n.closest && n.closest('.dopa-tarot, .bird-perch, #birdSoundToggle')) continue;
-      items.push({ el: n, st: magnetState(n), rect: { left: 0, top: 0, width: 0, height: 0 } });
+      items.push({ el: n, st: magnetState(n), live: true, rect: { left: 0, top: 0, width: 0, height: 0 } });
     }
     state.magnetItems = items;
     refreshMagnetRects();
@@ -790,10 +889,18 @@
 
   function refreshMagnetRects() {
     var items = state.magnetItems;
+    if (!items.length) return;
+    var vw = window.innerWidth || root.clientWidth || 0;
+    var vh = window.innerHeight || root.clientHeight || 0;
+    var pad = 48;
     for (var i = 0; i < items.length; i++) {
       var n = items[i].el;
       var r = n.getBoundingClientRect();
       items[i].rect = { left: r.left, top: r.top, width: r.width, height: r.height, right: r.right, bottom: r.bottom };
+      /* an element outside the viewport can never be inside magnet reach, so
+         the per-frame spring loop skips it completely */
+      items[i].live = r.width > 1 && r.height > 1 &&
+        r.bottom > -pad && r.top < vh + pad && r.right > -pad && r.left < vw + pad;
     }
   }
 
@@ -825,6 +932,14 @@
       var el = item.el;
       var st = item.st || (item.st = magnetState(el));
       if (!st) continue;
+      if (!item.live) {
+        if (st.set) {
+          st.x = 0; st.y = 0; st.set = false; st.css = '';
+          el.style.translate = '';
+          el.classList.remove('dopa-magnet-active');
+        }
+        continue;
+      }
       var r = item.rect;
       var tx = 0, ty = 0;
       if (p.active && r.width > 1 && r.height > 1) {
@@ -1253,9 +1368,10 @@
 
   /* ── fog wipe ────────────────────────────────────────────────── */
   function triggerFogWipe() {
-    if (!state.fogEl || state.reduced || state.lowPower) return;
+    if (!state.fogEl || state.reduced || state.lowPower || document.hidden) return;
     var now = performance.now();
-    if (now - state.lastFogAt < 850) return;
+    /* a full-viewport wipe is the priciest animation left: keep it rare */
+    if (now - state.lastFogAt < 1500) return;
     state.lastFogAt = now;
     var f = state.fogEl;
     f.classList.remove('is-wiping');
@@ -1281,6 +1397,7 @@
           seen.add(target);
         }
         if (performance.now() - start < 900) continue;
+        if (document.hidden) continue;
         triggerFogWipe();
       }
     }, { threshold: 0.28 });
@@ -1461,25 +1578,32 @@
 
   function bindEvents() {
     window.addEventListener('pointermove', function (e) {
+      /* touch, reduced-motion and low-power run no pointer effects at all:
+         nothing may read state.pointer, so the frame loop is not woken */
+      if (!state.rich || !state.fine) return;
       var wasActive = state.pointer.active;
       state.pointer.x = e.clientX;
       state.pointer.y = e.clientY;
       state.pointer.active = true;
-      /* fresh rects on first move / pointer re-entry / after a scroll */
-      if (state.heroRectDirty) refreshHeroRect();
-      if (state.magnetsDirty || !wasActive) {
-        refreshMagnetRects();
-        state.magnetsDirty = false;
-      }
-      if (state.rich) {
-        if (state.fine) setCursorPointer(e);
-        updateTilt(e);
-        wake();
-      }
+      /* rect reads, tilt and the spring update all happen once per frame in
+         step(), never inside the input handler */
+      if (!wasActive) { state.heroRectDirty = true; state.magnetsDirty = true; }
+      if (state.heroRectDirty) state.heroRectPending = true;
+      if (state.magnetsDirty) state.magnetRectPending = true;
+      state.tiltTarget = e.target;
+      state.tiltDirty = true;
+      setCursorPointer(e);
+      wake();
     }, { passive: true });
 
     window.addEventListener('pointerdown', function (e) {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (!state.pointer.active) {
+        state.heroRectDirty = true;
+        state.magnetsDirty = true;
+      }
+      if (state.heroRectDirty) state.heroRectPending = true;
+      if (state.magnetsDirty) state.magnetRectPending = true;
       state.pointer.x = e.clientX;
       state.pointer.y = e.clientY;
       state.pointer.active = true;
@@ -1503,23 +1627,26 @@
       if (state.rich) wake();
     }, { passive: true });
 
-    root.addEventListener('pointerleave', function () {
+    function releasePointer() {
       state.pointer.active = false;
       state.cur.visible = false;
-      setRootClass('dopa-cursor', false);
-      state.trail.length = 0;
+      if (root.classList.contains('dopa-cursor')) setRootClass('dopa-cursor', false);
       if (state.heroEl) state.heroEl.classList.remove('dopa-spot-on');
       state.spot.active = false; state.spot.was = false;
       resetTilt();
+      /* the pointer returns to a rect layout nothing has measured yet */
+      state.heroRectDirty = true;
+      state.magnetsDirty = true;
+    }
+
+    root.addEventListener('pointerleave', function () {
+      state.trail.length = 0;
+      releasePointer();
       wake();
     });
     window.addEventListener('blur', function () {
-      state.pointer.active = false;
-      state.cur.visible = false;
-      setRootClass('dopa-cursor', false);
-      if (state.heroEl) state.heroEl.classList.remove('dopa-spot-on');
-      state.spot.active = false; state.spot.was = false;
-      resetTilt();
+      state.trail.length = 0;
+      releasePointer();
       wake();
     });
 
@@ -1537,8 +1664,9 @@
     });
 
     window.addEventListener('scroll', function () {
+      /* passive + rAF-batched: the handler only flags, processScroll() runs in
+         the frame loop and owns the tilt reset and all style writes */
       state.scrollDirty = true;
-      if (state.tiltEl) resetTilt();
       wake();
     }, { passive: true });
 
@@ -1587,9 +1715,13 @@
         state.running = false;
         if (state.raf) cancelAnimationFrame(state.raf);
         state.raf = 0;
+        /* pauses the marquee track work the compositor would otherwise keep doing */
+        setRootClass('dopa-page-hidden', true);
       } else {
+        setRootClass('dopa-page-hidden', false);
         wake();
       }
+      syncHeroScanTimer();
     });
 
     onMedia(reducedQuery, function () { readFlags(); applyModeClasses(); initHeroScan(); if (state.rich) wake(); });
@@ -1634,7 +1766,12 @@
         for (var i = 0; i < mutations.length; i++) {
           var added = mutations[i].addedNodes;
           var removed = mutations[i].removedNodes;
-          if (!pbarTouched && (touchesPbar(added) || touchesPbar(removed))) pbarTouched = true;
+          /* only the direction that can change the answer needs the subtree
+             query: added nodes when the page has no #pbar, removed when it has */
+          if (!pbarTouched) {
+            if (!state.hasPbar && touchesPbar(added)) pbarTouched = true;
+            else if (state.hasPbar && touchesPbar(removed)) pbarTouched = true;
+          }
           if (!added || !added.length) continue;
           for (var j = 0; j < added.length; j++) {
             var n = added[j];
@@ -1693,8 +1830,6 @@
     refreshMagnets();
     bindEvents();
     handleEntryCurtain();
-    assignStagger(doc);
-    enhanceMarquee(doc);
     state.scrollDirty = true;
     wake();
   }

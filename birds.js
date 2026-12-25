@@ -75,6 +75,7 @@
     canvas: null,
     ctx: null,
     w: 1, h: 1, dpr: 1,
+    canvasVisible: true,
     birds: [],
     feathers: [],
     pointer: { x: -9999, y: -9999, active: false },
@@ -89,11 +90,14 @@
     lastFrame: 0,
     legacyCrow: false,
     burstAt: 0,
-    headsMoved: false
+    headsMoved: false,
+    /* last pointer position the perch heads were synced to */
+    headsX: -1, headsY: -1
   };
 
   var perches = [];
   var perchObserver = null;
+  var canvasObserver = null;
   var rectSyncTimer = 0;
   var soundOn = false;
   var audioCtx = null;
@@ -119,10 +123,31 @@
     };
   }
 
-  /* ── silhouette drawing (unit space: bird faces +X, wings toward -Y) ── */
-  function crowWingPath(g, L, flex) {
-    var f = flex || 0;
+  /* ── silhouette drawing (unit space: bird faces +X, wings toward -Y) ──
+     Every silhouette is written once as a `shape(pathSink)` builder. At load
+     each one is baked into a Path2D, so the frame loop only issues fill() /
+     stroke() against an existing path instead of re-issuing hundreds of
+     curve commands per bird per frame. Without Path2D the same builder runs
+     on the live context, so nothing changes for a browser that lacks it. */
+  var hasPath2D = typeof Path2D === 'function';
+
+  function bake(shape) {
+    if (!hasPath2D) return null;
+    var p = new Path2D();
+    shape(p);
+    return p;
+  }
+
+  /* fill a baked path, or build it on the context when Path2D is missing */
+  function fillBaked(g, path, shape) {
+    if (path) { g.fill(path); return; }
     g.beginPath();
+    shape(g);
+    g.fill();
+  }
+
+  function crowWingShape(g, L, flex) {
+    var f = flex || 0;
     g.moveTo(0.14, 0.04);
     g.bezierCurveTo(0.17, -L * 0.34, 0.12 + f * 0.06, -L * 0.76, 0.02 + f * 0.10, -L);
     var fingers = 5;
@@ -141,9 +166,8 @@
     g.closePath();
   }
 
-  function owlWingPath(g, L, flex) {
+  function owlWingShape(g, L, flex) {
     var f = flex || 0;
-    g.beginPath();
     g.moveTo(0.18, 0.06);
     g.bezierCurveTo(0.21, -L * 0.34, 0.13 + f * 0.05, -L * 0.70, -0.02 + f * 0.08, -L * 0.95);
     var fingers = 4;
@@ -162,34 +186,72 @@
     g.closePath();
   }
 
-  function strokeRim(g, pal, size, alpha) {
+  /* Wings are the heaviest path in the scene — two per bird, a dozen curves
+     each — and their outline depends only on the wing family, its unit
+     length and a flex value in [-1,1]. Both are sampled once into FLEX_STEPS
+     buckets, so a wing costs one array index and one fill; at this step the
+     worst deviation is a 0.008 unit control point, ~0.5px on the largest
+     wing and invisible on a silhouette at 24fps. */
+  var FLEX_STEPS = 13;
+
+  function wingBuckets(shape, L) {
+    if (!hasPath2D) return null;
+    var set = [];
+    for (var i = 0; i < FLEX_STEPS; i++) {
+      var p = new Path2D();
+      shape(p, L, (i / (FLEX_STEPS - 1)) * 2 - 1);
+      set.push(p);
+    }
+    return set;
+  }
+
+  /* One hoisted, read-only descriptor per wing variant in the scene: the
+     angular constants are resolved here instead of per frame, and the flex
+     buckets hang off the descriptor so the loop indexes an array. */
+  function wingOpts(shape, L, o) {
+    o = o || {};
+    return {
+      shape: shape,
+      L: L,
+      baseAngle: o.baseAngle == null ? 0.50 : o.baseAngle,
+      amp: o.amp == null ? 1.42 : o.amp,
+      squash: o.squash == null ? 0.34 : o.squash,
+      rim: !!o.rim,
+      patch: !!o.patch,
+      buckets: wingBuckets(shape, L)
+    };
+  }
+
+  var WING_FAR = wingOpts(crowWingShape, 0.90, {});
+  var CROW_WING_NEAR = wingOpts(crowWingShape, 1.00, { rim: true });
+  var CROW_WING_NEAR_PATCH = wingOpts(crowWingShape, 1.00, { rim: true, patch: true });
+  var OWL_WING_FAR = wingOpts(owlWingShape, 0.98, { baseAngle: 0.78, amp: 0.62, squash: 0.18 });
+  var OWL_WING_NEAR = wingOpts(owlWingShape, 1.12, { baseAngle: 0.78, amp: 0.62, squash: 0.18, rim: true });
+  var SPARROW_WING_FAR = wingOpts(crowWingShape, 0.82, { baseAngle: 0.55, amp: 1.25, squash: 0.30 });
+  var SPARROW_WING_NEAR = wingOpts(crowWingShape, 0.88, { baseAngle: 0.55, amp: 1.25, squash: 0.30 });
+
+  function strokeRim(g, pal, size, alpha, path) {
     if (!pal.dark) return;
     g.save();
     g.globalAlpha = alpha * pal.rimAlpha;
     g.strokeStyle = pal.rim;
     g.lineWidth = 1.05 / Math.max(8, size);
-    g.stroke();
+    if (path) g.stroke(path); else g.stroke();
     g.restore();
   }
 
-  /* Read-only wing option objects, hoisted out of the render loop so a
-     frame does not allocate one per wing per bird. */
-  var WING_FAR = { rim: false };
-  var WING_NEAR = { rim: true, patch: false };
-  var WING_NEAR_PATCH = { rim: true, patch: true };
-  var OWL_WING_FAR = { owl: true, baseAngle: 0.78, amp: 0.62, squash: 0.18, rim: false };
-  var OWL_WING_NEAR = { owl: true, baseAngle: 0.78, amp: 0.62, squash: 0.18, rim: true };
-  var SPARROW_WING = { baseAngle: 0.55, amp: 1.25, squash: 0.30, rim: false };
-
-  function drawWing(g, phase, L, alpha, size, pal, opts) {
-    opts = opts || {};
+  function drawWing(g, phase, alpha, size, pal, opts) {
     var lift = Math.sin(phase);
     var flex = Math.sin(phase - 0.85);
-    var base = opts.baseAngle == null ? 0.50 : opts.baseAngle;
-    var amp = opts.amp == null ? 1.42 : opts.amp;
-    var squash = opts.squash == null ? 0.34 : opts.squash;
-    var ang = base + lift * amp;
-    var foreshorten = 0.96 - squash * Math.abs(Math.cos(phase));
+    var ang = opts.baseAngle + lift * opts.amp;
+    var foreshorten = 0.96 - opts.squash * Math.abs(Math.cos(phase));
+    var buckets = opts.buckets;
+    var path = null;
+    if (buckets) {
+      var idx = Math.round((flex + 1) * 0.5 * (FLEX_STEPS - 1));
+      if (idx < 0) idx = 0; else if (idx > FLEX_STEPS - 1) idx = FLEX_STEPS - 1;
+      path = buckets[idx];
+    }
     g.save();
     g.translate(0.04, -0.07);
     g.rotate(ang);
@@ -197,21 +259,120 @@
     var prev = g.globalAlpha;
     g.globalAlpha = prev * alpha;
     g.fillStyle = pal.ink;
-    if (opts.owl) owlWingPath(g, L, flex); else crowWingPath(g, L, flex);
-    g.fill();
-    if (opts.rim) strokeRim(g, pal, size, alpha);
+    if (path) g.fill(path);
+    else { g.beginPath(); opts.shape(g, opts.L, flex); g.fill(); }
+    if (opts.rim) strokeRim(g, pal, size, alpha, path);
     if (opts.patch) {
       g.save();
       g.globalAlpha = prev * alpha * 0.9;
       g.fillStyle = pal.bone;
       g.beginPath();
-      g.ellipse(-0.16, -L * 0.46, 0.085, 0.19, 0.36, 0, TAU);
+      g.ellipse(-0.16, -opts.L * 0.46, 0.085, 0.19, 0.36, 0, TAU);
       g.fill();
       g.restore();
     }
     g.globalAlpha = prev;
     g.restore();
   }
+
+  /* ── static silhouettes ───────────────────────────────────────────
+     Shapes that do not depend on the flap phase: baked once, filled as-is.
+     A single path holds every sub-shape that shares a fill, which also
+     saves a fill() call per part. */
+  function crowNeckShape(g) {
+    g.moveTo(-0.10, -0.09);
+    g.quadraticCurveTo(-0.22, 0.0, -0.10, 0.09);
+    g.closePath();
+  }
+  function crowHeadShape(g) { g.arc(0.02, 0, 0.115, 0, TAU); }
+  function crowBeakUpperShape(g) {
+    g.moveTo(0.08, -0.055);
+    g.lineTo(0.40, -0.01);
+    g.lineTo(0.09, 0.005);
+    g.closePath();
+  }
+  var CROW_NECK = bake(crowNeckShape);
+  var CROW_HEAD = bake(crowHeadShape);
+  var CROW_BEAK_UPPER = bake(crowBeakUpperShape);
+
+  function owlTailShape(g) {
+    g.moveTo(0.02, -0.10);
+    g.lineTo(-0.30, -0.16);
+    g.lineTo(-0.28, 0.05);
+    g.lineTo(-0.32, 0.18);
+    g.lineTo(-0.02, 0.12);
+    g.closePath();
+  }
+  function owlBodyShape(g) {
+    g.moveTo(0.34, -0.04);
+    g.bezierCurveTo(0.30, -0.20, 0.06, -0.26, -0.16, -0.20);
+    g.bezierCurveTo(-0.42, -0.12, -0.48, 0.10, -0.32, 0.20);
+    g.bezierCurveTo(-0.12, 0.30, 0.24, 0.22, 0.36, 0.08);
+    g.closePath();
+  }
+  function owlEarsShape(g) {
+    g.moveTo(-0.06, -0.13); g.lineTo(-0.14, -0.30); g.lineTo(0.02, -0.20); g.closePath();
+    g.moveTo(0.14, -0.13); g.lineTo(0.22, -0.29); g.lineTo(0.08, -0.20); g.closePath();
+  }
+  function owlHeadShape(g) { g.ellipse(0.02, 0.0, 0.20, 0.17, 0.08, 0, TAU); }
+  function owlEyesShape(g) {
+    g.moveTo(0.048, -0.02);
+    g.ellipse(0.0, -0.02, 0.048, 0.042, 0, 0, TAU);
+    g.moveTo(0.178, -0.02);
+    g.ellipse(0.13, -0.02, 0.048, 0.042, 0, 0, TAU);
+  }
+  function owlPupilsShape(g) {
+    /* moveTo the exact arc start point (cx + r) so each eye is its own
+       subpath and no chord is added between them */
+    g.moveTo(0.030, -0.02);
+    g.arc(0.012, -0.02, 0.018, 0, TAU);
+    g.moveTo(0.160, -0.02);
+    g.arc(0.142, -0.02, 0.018, 0, TAU);
+  }
+  function owlBillShape(g) {
+    g.moveTo(0.06, 0.07); g.lineTo(0.02, 0.15); g.lineTo(0.08, 0.12); g.lineTo(0.13, 0.15); g.closePath();
+  }
+  var OWL_TAIL = bake(owlTailShape);
+  var OWL_BODY = bake(owlBodyShape);
+  var OWL_EARS = bake(owlEarsShape);
+  var OWL_HEAD = bake(owlHeadShape);
+  var OWL_EYES = bake(owlEyesShape);
+  var OWL_PUPILS = bake(owlPupilsShape);
+  var OWL_BILL = bake(owlBillShape);
+
+  function sparrowTailShape(g) {
+    g.moveTo(-0.30, -0.05);
+    g.lineTo(-0.66, -0.12);
+    g.lineTo(-0.62, 0.08);
+    g.lineTo(-0.30, 0.10);
+    g.closePath();
+  }
+  function sparrowBodyShape(g) {
+    g.moveTo(0.36, -0.03);
+    g.bezierCurveTo(0.26, -0.18, -0.10, -0.18, -0.36, -0.04);
+    g.bezierCurveTo(-0.44, 0.0, -0.42, 0.12, -0.30, 0.15);
+    g.bezierCurveTo(-0.04, 0.20, 0.24, 0.14, 0.36, 0.05);
+    g.closePath();
+  }
+  function sparrowHeadShape(g) { g.arc(0, 0, 0.14, 0, TAU); }
+  function sparrowBeakShape(g) {
+    g.moveTo(0.10, -0.05);
+    g.lineTo(0.32, -0.01);
+    g.lineTo(0.11, 0.04);
+    g.closePath();
+  }
+  var SPARROW_TAIL = bake(sparrowTailShape);
+  var SPARROW_BODY = bake(sparrowBodyShape);
+  var SPARROW_HEAD = bake(sparrowHeadShape);
+  var SPARROW_BEAK = bake(sparrowBeakShape);
+
+  function featherShape(g) {
+    g.moveTo(0, -1);
+    g.bezierCurveTo(0.5, -0.4, 0.42, 0.5, 0, 1);
+    g.bezierCurveTo(-0.16, 0.4, -0.22, -0.35, 0, -1);
+    g.closePath();
+  }
+  var FEATHER = bake(featherShape);
 
   function drawCrowLocal(g, b, t, pal, size) {
     var phase = b.flapPhase;
@@ -222,7 +383,7 @@
     var tailK = b.longTail ? 1.45 : 1;
 
     /* far wing — behind everything, offset phase */
-    drawWing(g, phase + 2.2, 0.90, 0.55, size, pal, WING_FAR);
+    drawWing(g, phase + 2.2, 0.55, size, pal, WING_FAR);
 
     g.save();
     g.translate(0, bodyBob);
@@ -246,7 +407,7 @@
     g.fill();
     g.restore();
 
-    /* body */
+    /* body (the chest breathes with the stroke, so this one is built live) */
     g.save();
     g.scale(stretch, 1);
     g.beginPath();
@@ -267,17 +428,10 @@
     g.translate(0.42 + headBobX, -0.03 + headBobY);
     g.rotate(headPitch);
     g.fillStyle = pal.ink;
-    g.beginPath();
-    g.moveTo(-0.10, -0.09);
-    g.quadraticCurveTo(-0.22, 0.0, -0.10, 0.09);
-    g.closePath(); g.fill();
-    g.beginPath(); g.arc(0.02, 0, 0.115, 0, TAU); g.fill();
+    fillBaked(g, CROW_NECK, crowNeckShape);
+    fillBaked(g, CROW_HEAD, crowHeadShape);
     var beakGap = 0.02 + 0.025 * (0.5 + 0.5 * Math.sin(phase + 0.7));
-    g.beginPath();
-    g.moveTo(0.08, -0.055);
-    g.lineTo(0.40, -0.01);
-    g.lineTo(0.09, 0.005);
-    g.closePath(); g.fill();
+    fillBaked(g, CROW_BEAK_UPPER, crowBeakUpperShape);
     g.beginPath();
     g.moveTo(0.08, 0.015);
     g.lineTo(0.38, 0.015 + beakGap);
@@ -288,7 +442,7 @@
     g.restore();
 
     /* near wing */
-    drawWing(g, phase, 1.0, 0.96, size, pal, b.longTail ? WING_NEAR_PATCH : WING_NEAR);
+    drawWing(g, phase, 0.96, size, pal, b.longTail ? CROW_WING_NEAR_PATCH : CROW_WING_NEAR);
   }
 
   function drawOwlLocal(g, b, t, pal, size) {
@@ -296,7 +450,7 @@
     var bodyBob = Math.sin(phase + 0.9) * 0.035;
 
     /* far wing — broad, slow, silent */
-    drawWing(g, phase + 1.9, 0.98, 0.52, size, pal, OWL_WING_FAR);
+    drawWing(g, phase + 1.9, 0.52, size, pal, OWL_WING_FAR);
 
     g.save();
     g.translate(0, bodyBob);
@@ -306,42 +460,26 @@
     g.save();
     g.translate(-0.34, 0.05);
     g.rotate(Math.sin(phase + 1.0) * 0.12);
-    g.beginPath();
-    g.moveTo(0.02, -0.10);
-    g.lineTo(-0.30, -0.16);
-    g.lineTo(-0.28, 0.05);
-    g.lineTo(-0.32, 0.18);
-    g.lineTo(-0.02, 0.12);
-    g.closePath();
     g.fillStyle = pal.ink;
-    g.fill();
+    fillBaked(g, OWL_TAIL, owlTailShape);
     g.restore();
 
     /* round body */
-    g.beginPath();
-    g.moveTo(0.34, -0.04);
-    g.bezierCurveTo(0.30, -0.20, 0.06, -0.26, -0.16, -0.20);
-    g.bezierCurveTo(-0.42, -0.12, -0.48, 0.10, -0.32, 0.20);
-    g.bezierCurveTo(-0.12, 0.30, 0.24, 0.22, 0.36, 0.08);
-    g.closePath();
     g.fillStyle = pal.ink;
-    g.fill();
+    fillBaked(g, OWL_BODY, owlBodyShape);
 
     /* round head, ear tufts, glassy eyes that blink */
     g.save();
     g.translate(0.38, -0.08);
     g.rotate(Math.sin(phase + 0.3) * 0.05);
     g.fillStyle = pal.ink;
-    g.beginPath(); g.moveTo(-0.06, -0.13); g.lineTo(-0.14, -0.30); g.lineTo(0.02, -0.20); g.closePath(); g.fill();
-    g.beginPath(); g.moveTo(0.14, -0.13); g.lineTo(0.22, -0.29); g.lineTo(0.08, -0.20); g.closePath(); g.fill();
-    g.beginPath(); g.ellipse(0.02, 0.0, 0.20, 0.17, 0.08, 0, TAU); g.fill();
+    fillBaked(g, OWL_EARS, owlEarsShape);
+    fillBaked(g, OWL_HEAD, owlHeadShape);
     if (!b.blinking) {
       g.fillStyle = pal.bone;
-      g.beginPath(); g.ellipse(0.0, -0.02, 0.048, 0.042, 0, 0, TAU); g.fill();
-      g.beginPath(); g.ellipse(0.13, -0.02, 0.048, 0.042, 0, 0, TAU); g.fill();
+      fillBaked(g, OWL_EYES, owlEyesShape);
       g.fillStyle = pal.ink;
-      g.beginPath(); g.arc(0.012, -0.02, 0.018, 0, TAU); g.fill();
-      g.beginPath(); g.arc(0.142, -0.02, 0.018, 0, TAU); g.fill();
+      fillBaked(g, OWL_PUPILS, owlPupilsShape);
     } else {
       g.strokeStyle = pal.bone;
       g.lineWidth = 1.1 / Math.max(8, size);
@@ -350,51 +488,38 @@
       g.beginPath(); g.moveTo(0.09, -0.02); g.lineTo(0.17, -0.02); g.stroke();
     }
     g.fillStyle = pal.ink;
-    g.beginPath(); g.moveTo(0.06, 0.07); g.lineTo(0.02, 0.15); g.lineTo(0.08, 0.12); g.lineTo(0.13, 0.15); g.closePath(); g.fill();
+    fillBaked(g, OWL_BILL, owlBillShape);
     g.restore();
 
     g.restore();
 
     /* near wing */
-    drawWing(g, phase, 1.12, 0.96, size, pal, OWL_WING_NEAR);
+    drawWing(g, phase, 0.96, size, pal, OWL_WING_NEAR);
   }
 
   function drawSparrowLocal(g, b, pal, size) {
     var phase = b.flapPhase;
     var bob = Math.sin(phase + 0.4) * 0.05;
 
-    drawWing(g, phase + 2.0, 0.82, 0.55, size, pal, SPARROW_WING);
+    drawWing(g, phase + 2.0, 0.55, size, pal, SPARROW_WING_FAR);
 
     g.save();
     g.translate(0, bob);
 
-    g.beginPath();
-    g.moveTo(-0.30, -0.05);
-    g.lineTo(-0.66, -0.12);
-    g.lineTo(-0.62, 0.08);
-    g.lineTo(-0.30, 0.10);
-    g.closePath();
     g.fillStyle = pal.ink;
-    g.fill();
-
-    g.beginPath();
-    g.moveTo(0.36, -0.03);
-    g.bezierCurveTo(0.26, -0.18, -0.10, -0.18, -0.36, -0.04);
-    g.bezierCurveTo(-0.44, 0.0, -0.42, 0.12, -0.30, 0.15);
-    g.bezierCurveTo(-0.04, 0.20, 0.24, 0.14, 0.36, 0.05);
-    g.closePath();
-    g.fill();
+    fillBaked(g, SPARROW_TAIL, sparrowTailShape);
+    fillBaked(g, SPARROW_BODY, sparrowBodyShape);
 
     g.save();
     g.translate(0.36, -0.05);
     g.rotate(Math.sin(phase + 0.6) * 0.12);
-    g.beginPath(); g.arc(0, 0, 0.14, 0, TAU); g.fill();
-    g.beginPath(); g.moveTo(0.10, -0.05); g.lineTo(0.32, -0.01); g.lineTo(0.11, 0.04); g.closePath(); g.fill();
+    fillBaked(g, SPARROW_HEAD, sparrowHeadShape);
+    fillBaked(g, SPARROW_BEAK, sparrowBeakShape);
     g.restore();
 
     g.restore();
 
-    drawWing(g, phase, 0.88, 0.96, size, pal, SPARROW_WING);
+    drawWing(g, phase, 0.96, size, pal, SPARROW_WING_NEAR);
   }
 
   function drawFeather(g, f, x, y, t) {
@@ -404,11 +529,7 @@
     g.scale(f.size, f.size);
     g.globalAlpha = f.alpha;
     g.fillStyle = state.palette.ink;
-    g.beginPath();
-    g.moveTo(0, -1);
-    g.bezierCurveTo(0.5, -0.4, 0.42, 0.5, 0, 1);
-    g.bezierCurveTo(-0.16, 0.4, -0.22, -0.35, 0, -1);
-    g.fill();
+    fillBaked(g, FEATHER, featherShape);
     g.restore();
   }
 
@@ -841,9 +962,13 @@
   /* ── loop ─────────────────────────────────────────────────────── */
   function frame(now) {
     state.raf = 0;
-    if (!state.running || document.hidden) return;
+    if (!state.running) return;
+    /* belt and braces: a hidden tab or an off-screen canvas ends the loop
+       even if its event was missed, so no rAF chain can outlive the work */
+    if (document.hidden || !state.canvasVisible) { state.running = false; return; }
     var fps = lowPower() ? 15 : (state.w < 760 ? 20 : 24);
     var interval = 1000 / fps;
+    /* skipped frames cost one comparison: update() and render() never run */
     if (now - state.lastFrame < interval - 1) {
       state.raf = requestAnimationFrame(frame);
       return;
@@ -857,6 +982,7 @@
 
   function startLoop() {
     if (state.running || reduced() || !state.ctx) return;
+    if (document.hidden || !state.canvasVisible) return;
     state.running = true;
     state.lastFrame = 0;
     state.raf = requestAnimationFrame(frame);
@@ -882,22 +1008,56 @@
   }
 
   /* ── canvas setup ─────────────────────────────────────────────── */
+  /* Fill rate dominates the frame, so the backing store is capped at one
+     device pixel per CSS pixel (0.75 in low power) instead of following a
+     2x/3x display: a phone would otherwise raster 4–9x the pixels for a
+     soft ink silhouette nobody inspects closely. */
+  var MAX_DPR = 1;
+  var MAX_DPR_LOW = 0.75;
+
   function resize() {
     var w = Math.max(1, window.innerWidth || doc.documentElement.clientWidth || 1);
     var h = Math.max(1, window.innerHeight || doc.documentElement.clientHeight || 1);
     refreshLowPower();
-    var low = lowPower();
-    var dpr = Math.min(window.devicePixelRatio || 1, low ? 0.75 : 1);
+    var dpr = Math.min(window.devicePixelRatio || 1, lowPower() ? MAX_DPR_LOW : MAX_DPR);
     state.w = w;
     state.h = h;
     state.dpr = dpr;
     if (state.canvas) {
       /* CSS owns the element size (#birdCanvas is fixed inset:0, 100%) */
-      state.canvas.width = Math.round(w * dpr);
-      state.canvas.height = Math.round(h * dpr);
+      var cw = Math.round(w * dpr);
+      var ch = Math.round(h * dpr);
+      /* Only reallocate when the size really changed: assigning width or
+         height throws the backing store away, forcing a full clear plus a
+         fresh allocation on every resize tick (mobile URL-bar jitter). */
+      if (state.canvas.width !== cw || state.canvas.height !== ch) {
+        state.canvas.width = cw;
+        state.canvas.height = ch;
+      }
     }
     scheduleRectSync();
     state.scroll.dirty = true;
+  }
+
+  /* The canvas is fixed and full-viewport, so it is usually always in view;
+     this observer covers the cases where it is not (display:none under
+     reduced motion, a page that hides the layer, or a tab the browser
+     reports as hidden) and is the only place that restarts the loop after
+     such a pause, which keeps exactly one rAF chain alive. */
+  function watchCanvasVisibility(canvas) {
+    if (!('IntersectionObserver' in window)) return;
+    try {
+      canvasObserver = new IntersectionObserver(function (entries) {
+        var visible = false;
+        for (var i = 0; i < entries.length; i++) {
+          if (entries[i].isIntersecting) { visible = true; break; }
+        }
+        if (visible === state.canvasVisible) return;
+        state.canvasVisible = visible;
+        if (visible) startLoop(); else stopLoop();
+      });
+      canvasObserver.observe(canvas);
+    } catch (e) { canvasObserver = null; }
   }
 
   /* ── ornament SVG markup ──────────────────────────────────────── */
@@ -1170,6 +1330,8 @@
   }
 
   function resetHeads() {
+    state.headsX = -1;
+    state.headsY = -1;
     if (!state.headsMoved) return;
     for (var i = 0; i < perches.length; i++) {
       var p = perches[i];
@@ -1185,6 +1347,12 @@
   function updateHeads() {
     if (reduced() || !state.pointer.active) { resetHeads(); return; }
     var px = state.pointer.x, py = state.pointer.y;
+    /* These transforms are the only DOM writes left in the frame loop, so the
+       whole pass is skipped while the pointer has not moved: a resting cursor
+       then costs no style recalc at all. */
+    if (px === state.headsX && py === state.headsY) return;
+    state.headsX = px;
+    state.headsY = py;
     for (var i = 0; i < perches.length; i++) {
       var p = perches[i];
       if (!p.el.isConnected) continue;
@@ -1540,6 +1708,7 @@
     enhance();
     createSoundButton();
     bindEvents();
+    watchCanvasVisibility(canvas);
 
     if (!reduced()) {
       /* render one frame immediately so the sky is never empty */

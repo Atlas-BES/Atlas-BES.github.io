@@ -27,6 +27,43 @@ function on(el, type, handler, opts) {
   if (el) el.addEventListener(type, handler, opts);
 }
 
+/* Non-critical work rides an idle callback so it never lands on the first
+   paint (requestIdleCallback where it exists, a short timeout elsewhere). */
+function idle(fn, timeout = 1500) {
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(() => fn(), { timeout });
+  } else {
+    setTimeout(fn, 120);
+  }
+}
+
+/* One visibilitychange listener, fanned out to every module that has to stop
+   its timers while the tab is in the background. */
+const pageHidden = { value: document.hidden };
+const pageVisibilitySubs = [];
+on(document, 'visibilitychange', () => {
+  pageHidden.value = document.hidden;
+  pageVisibilitySubs.forEach((cb) => { try { cb(pageHidden.value); } catch (_) {} });
+});
+function onPageVisibility(cb) { pageVisibilitySubs.push(cb); }
+
+/* One IntersectionObserver for the hero cover, shared by the orbit ring, the
+   maggot crawl and the stylesheet's pause hook — instead of three observers
+   watching the same element. */
+const heroWatch = { visible: true, subs: [], io: null };
+function onHeroVisibility(cb) {
+  heroWatch.subs.push(cb);
+  if (heroWatch.io) { cb(heroWatch.visible); return; }
+  const hero = document.getElementById('hero');
+  if (!hero || !('IntersectionObserver' in window)) { cb(heroWatch.visible); return; }
+  heroWatch.io = new IntersectionObserver((entries) => {
+    heroWatch.visible = entries[0].isIntersecting;
+    heroWatch.subs.forEach((sub) => { try { sub(heroWatch.visible); } catch (_) {} });
+  }, { rootMargin: '80px' });
+  heroWatch.io.observe(hero);
+  /* the observer's first callback delivers the current state to every sub */
+}
+
 /* ────────────────────────────────────────────────────────────────
    0. On-demand art — the Sequence motifs and Tarot engravings ship
    as their own bundle and are only fetched once a feature needs them.
@@ -203,12 +240,21 @@ function initScrollChrome() {
     maxScroll = Math.max(1, doc.scrollHeight - window.innerHeight);
   }
 
+  /* last values written, so a frame that changes nothing touches no DOM */
+  let lastPct = -1;
+  let lastShow = false;
+  let lastScrolled = false;
+
   function update() {
     ticking = false;
     const ratio = clamp(window.scrollY / maxScroll, 0, 1);
-    if (bar) bar.style.width = (ratio * 100).toFixed(2) + '%';
-    if (toTop) toTop.classList.toggle('show', window.scrollY > 460);
-    if (nav) nav.classList.toggle('scrolled', window.scrollY > 24);
+    /* 0.2% steps: the bar is 3px tall, and the stylesheet already eases it */
+    const pct = Math.round(ratio * 500) / 5;
+    if (bar && pct !== lastPct) { lastPct = pct; bar.style.width = pct.toFixed(1) + '%'; }
+    const show = window.scrollY > 460;
+    if (toTop && show !== lastShow) { lastShow = show; toTop.classList.toggle('show', show); }
+    const scrolled = window.scrollY > 24;
+    if (nav && scrolled !== lastScrolled) { lastScrolled = scrolled; nav.classList.toggle('scrolled', scrolled); }
   }
   function request() {
     if (!ticking) { ticking = true; requestAnimationFrame(update); }
@@ -300,28 +346,31 @@ function initLamp() {
   let ty = 200;
   let x = tx;
   let y = ty;
-  let lastMove = 0;
-  let idle = false;
+  let parked = true;
+  let lastWrite = '';
 
   function frame() {
-    if (document.hidden) { idle = true; return; }
+    if (pageHidden.value) { parked = true; return; }
     x += (tx - x) * 0.08;
     y += (ty - y) * 0.08;
-    lamp.style.transform = 'translate3d(' + (x - 280).toFixed(1) + 'px,' + (y - 280).toFixed(1) + 'px,0)';
-    if (Math.abs(tx - x) + Math.abs(ty - y) > 0.5 || Date.now() - lastMove < 1500) {
+    const transform = 'translate3d(' + (x - 280).toFixed(1) + 'px,' + (y - 280).toFixed(1) + 'px,0)';
+    if (transform !== lastWrite) { lastWrite = transform; lamp.style.transform = transform; }
+    /* park the loop as soon as the glow has caught up with the pointer: the
+       old 1.5s tail kept a frame callback alive after it had settled */
+    if (Math.abs(tx - x) + Math.abs(ty - y) > 0.5) {
       requestAnimationFrame(frame);
     } else {
-      idle = true;
+      parked = true;
     }
   }
-  frame();
 
   window.addEventListener('pointermove', (e) => {
     tx = e.clientX;
     ty = e.clientY;
-    lastMove = Date.now();
-    if (idle) { idle = false; requestAnimationFrame(frame); }
+    if (parked) { parked = false; requestAnimationFrame(frame); }
   }, { passive: true });
+
+  frame();
 }
 
 /* ────────────────────────────────────────────────────────────────
@@ -333,53 +382,45 @@ function initOrbit() {
   tp.setAttribute('startOffset', '0%');
   if (reducedMotion.matches || isLowPower()) return;
 
-  const hero = document.getElementById('hero');
   let visible = true;
-  let raf = 0;
+  let timer = 0;
   let offset = 0;          /* percent of the loop */
   const speed = 1.7;       /* percent per second */
-  const minDt = 1 / 8;     /* startOffset re-lays out SVG text: 8fps is plenty */
+  const PERIOD = 160;      /* ms per write: startOffset re-lays out SVG text */
   let last = 0;
 
-  function tick(now) {
-    raf = 0;
-    if (document.hidden || !visible || reducedMotion.matches || isLowPower()) { last = 0; return; }
+  const stopped = () => pageHidden.value || !visible || reducedMotion.matches || isLowPower();
+
+  /* a timer, not requestAnimationFrame: six writes a second is the whole
+     animation, so there is no reason to wake the frame loop 60 times for it */
+  function step() {
+    timer = 0;
+    if (stopped()) { last = 0; return; }
+    const now = performance.now();
     if (!last) last = now;
-    const dt = Math.min((now - last) / 1000, 0.05);
-    if (dt >= minDt) {
-      last = now;
-      offset = (offset + dt * speed) % 100;
-      tp.setAttribute('startOffset', offset.toFixed(2) + '%');
-    }
-    raf = requestAnimationFrame(tick);
+    const dt = Math.min((now - last) / 1000, 0.5);
+    last = now;
+    offset = (offset + dt * speed) % 100;
+    tp.setAttribute('startOffset', offset.toFixed(2) + '%');
+    timer = setTimeout(step, PERIOD);
   }
 
   function sync() {
-    if (raf || document.hidden || !visible || reducedMotion.matches || isLowPower()) return;
+    if (timer || stopped()) return;
     last = 0;
-    raf = requestAnimationFrame(tick);
+    timer = setTimeout(step, PERIOD);
+  }
+  function stop() {
+    clearTimeout(timer);
+    timer = 0;
   }
 
-  if (hero && 'IntersectionObserver' in window) {
-    new IntersectionObserver((entries) => {
-      visible = entries[0].isIntersecting;
-      if (visible) sync();
-    }, { rootMargin: '80px' }).observe(hero);
-  }
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-      if (raf) { cancelAnimationFrame(raf); raf = 0; }
-    } else {
-      sync();
-    }
-  });
+  onHeroVisibility((isVisible) => { visible = isVisible; if (visible) sync(); });
+  onPageVisibility((hidden) => { if (hidden) stop(); else sync(); });
   if (typeof reducedMotion.addEventListener === 'function') {
     reducedMotion.addEventListener('change', () => {
-      if (reducedMotion.matches) {
-        if (raf) { cancelAnimationFrame(raf); raf = 0; }
-      } else {
-        sync();
-      }
+      if (reducedMotion.matches) stop();
+      else sync();
     });
   }
   sync();
@@ -390,12 +431,9 @@ function initOrbit() {
    the hero's animations while the cover is out of view.
    ──────────────────────────────────────────────────────────────── */
 function initHeroOff() {
-  const hero = document.getElementById('hero');
-  if (!hero || !('IntersectionObserver' in window)) return;
+  if (!document.getElementById('hero')) return;
   const root = document.documentElement;
-  new IntersectionObserver((entries) => {
-    root.classList.toggle('hero-off', !entries[0].isIntersecting);
-  }, { rootMargin: '80px' }).observe(hero);
+  onHeroVisibility((visible) => root.classList.toggle('hero-off', !visible));
 }
 
 /* ────────────────────────────────────────────────────────────────
@@ -407,9 +445,12 @@ function initSpotlight() {
 
   let pending = null;
   let raf = 0;
+  let active = null;      /* the .spot under the pointer, resolved on pointerover */
   let lastEl = null;
   let lastRect = null;
   let rectDirty = true;
+  let lastMx = '';
+  let lastMy = '';
 
   function markRectDirty() { rectDirty = true; }
   window.addEventListener('scroll', markRectDirty, { passive: true });
@@ -428,14 +469,27 @@ function initSpotlight() {
     }
     const r = lastRect;
     if (!r.width || !r.height) return;
-    el.style.setProperty('--mx', (((cx - r.left) / r.width) * 100).toFixed(1) + '%');
-    el.style.setProperty('--my', (((cy - r.top) / r.height) * 100).toFixed(1) + '%');
+    const mx = (((cx - r.left) / r.width) * 100).toFixed(1) + '%';
+    const my = (((cy - r.top) / r.height) * 100).toFixed(1) + '%';
+    /* a custom property write invalidates the panel, so only write on change */
+    if (mx !== lastMx) { lastMx = mx; el.style.setProperty('--mx', mx); }
+    if (my !== lastMy) { lastMy = my; el.style.setProperty('--my', my); }
   }
 
-  document.addEventListener('pointermove', (e) => {
+  /* the hovered panel is resolved once per enter, so a pointer move costs one
+     coordinate read instead of a closest() walk over the whole page */
+  on(document, 'pointerover', (e) => {
     const el = e.target && e.target.closest ? e.target.closest('.spot') : null;
-    if (!el) return;
-    pending = { el, cx: e.clientX, cy: e.clientY };
+    if (el === active) return;
+    active = el;
+    lastMx = '';
+    lastMy = '';
+    rectDirty = true;
+  }, { passive: true });
+
+  on(document, 'pointermove', (e) => {
+    if (!active) return;
+    pending = { el: active, cx: e.clientX, cy: e.clientY };
     if (!raf) raf = requestAnimationFrame(flush);
   }, { passive: true });
 }
@@ -491,11 +545,16 @@ function initMaggots() {
   if (!svg || !core || !stage) return;
   if (reducedMotion.matches) return;
 
+  /* one Range for every glyph box: creating one per character was pure garbage */
+  const range = document.createRange();
+  let builtWidth = 0;
+
   // Measure the real rendered glyphs (the display font's metrics differ
   // from any hard-coded guess), then lay the runs along their boxes.
   function build() {
     const sr = stage.getBoundingClientRect();
     if (!sr.width || !sr.height) return;
+    builtWidth = sr.width;
     const kx = 600 / sr.width;
     const ky = 260 / sr.height;
     const node = Array.from(core.childNodes).find((n) => n.nodeType === 3 && n.textContent.trim());
@@ -506,7 +565,6 @@ function initMaggots() {
       const rects = [];
       for (let i = 0; i < text.length; i++) {
         if (!text[i].trim()) continue;
-        const range = document.createRange();
         range.setStart(node, i);
         range.setEnd(node, i + 1);
         const r = range.getBoundingClientRect();
@@ -553,24 +611,28 @@ function initMaggots() {
   } else {
     build();
   }
-  let rt = null;
+  /* The crawl is laid out against the rendered glyph boxes, so it only has to
+     be rebuilt when the stage actually changed width — not on every resize tick. */
+  let rt = 0;
   window.addEventListener('resize', () => {
     clearTimeout(rt);
-    rt = setTimeout(() => { if (!reducedMotion.matches) build(); }, 400);
-  });
+    rt = setTimeout(() => {
+      if (reducedMotion.matches) return;
+      if (Math.abs(stage.getBoundingClientRect().width - builtWidth) <= 40) return;
+      build();
+    }, 400);
+  }, { passive: true });
 
-  // SMIL keeps ticking even offscreen — pause the crawl when the hero leaves.
-  if (typeof svg.pauseAnimations === 'function' && 'IntersectionObserver' in window) {
+  // SMIL keeps ticking even offscreen — the shared hero observer pauses the
+  // crawl whenever the cover leaves the viewport or the tab goes to the back.
+  if (typeof svg.pauseAnimations === 'function') {
     let heroVisible = true;
-    new IntersectionObserver((entries) => {
-      heroVisible = entries[0].isIntersecting;
-      if (heroVisible) svg.unpauseAnimations();
-      else svg.pauseAnimations();
-    }, { rootMargin: '120px' }).observe(stage);
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) svg.pauseAnimations();
-      else if (heroVisible) svg.unpauseAnimations();
-    });
+    const syncPlaying = () => {
+      if (pageHidden.value || !heroVisible) svg.pauseAnimations();
+      else svg.unpauseAnimations();
+    };
+    onHeroVisibility((isVisible) => { heroVisible = isVisible; syncPlaying(); });
+    onPageVisibility(syncPlaying);
   }
 }
 
@@ -615,18 +677,24 @@ function initSequence() {
   // Letters of a word drift apart as the writer loses his grip.
   const madText = (text, mad, seed, amp) => {
     if (mad < .05) return esc(text); // early pages stay plain text (cheap)
+    /* under ~1/6 madness a single glyph is off by less than a hair: word-level
+       drift reads the same and skips a whole tier of per-letter nodes */
+    const perGlyph = mad >= .16;
     return text.split(' ').map((word, wi) => {
     const wr = (rnd(seed, wi, 20) - .5) * amp.wordRot * mad;
     const wy = (rnd(seed, wi, 21) - .5) * amp.wordY * mad;
+    /* one inline transform instead of four custom properties per element */
+    const wordStyle = `transform:translateY(${wy.toFixed(1)}px) rotate(${wr.toFixed(2)}deg)`;
+    if (!perGlyph) return `<span class="mad-word" style="${wordStyle}">${esc(word)}</span>`;
     const glyphs = Array.from(word).map((ch, i) => {
       const r = (rnd(seed, i + wi * 31, 1) - .5) * amp.rot * mad;
       const x = (rnd(seed, i + wi * 31, 2) - .5) * amp.x * mad;
       const y = (rnd(seed, i + wi * 31, 3) - .5) * amp.y * mad;
       const s = 1 + (rnd(seed, i + wi * 31, 4) - .5) * amp.scale * mad;
       const err = rnd(seed, i + wi * 31, 5) < amp.err * mad ? ' mad-glyph-err' : '';
-      return `<span class="mad-glyph${err}" style="--r:${r.toFixed(2)}deg;--x:${x.toFixed(1)}px;--y:${y.toFixed(1)}px;--s:${s.toFixed(2)}">${esc(ch)}</span>`;
+      return `<span class="mad-glyph${err}" style="transform:translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${r.toFixed(2)}deg) scale(${s.toFixed(2)})">${esc(ch)}</span>`;
     }).join('');
-    return `<span class="mad-word" style="--r:${wr.toFixed(2)}deg;--y:${wy.toFixed(1)}px">${glyphs}</span>`;
+    return `<span class="mad-word" style="${wordStyle}">${glyphs}</span>`;
     }).join(' ');
   };
 
@@ -651,11 +719,16 @@ function initSequence() {
   };
 
   // Whispered names that soak into the parchment behind every page.
+  /* The rows are flex-column + space-between, so twelve rows at 1.5x line
+     height cover exactly the band eighteen single-spaced rows did: a third of
+     the nodes and a third of the shaped text for the same ink texture. A row
+     is nowrap behind overflow:hidden, so it only has to be wider than a page
+     (plus the 11% nth-child shift) — four repetitions are plenty. */
   const WHISPER_LINE = 'Hornacis… Flegrea… Hornacis… Flegrea… Hornacis… Flegrea… Hornacis… Flegrea…';
   const whisperHTML = () => {
     let rows = '';
-    for (let i = 0; i < 18; i++) rows += `<span>${WHISPER_LINE}</span>`;
-    return `<span class="page-whisper" aria-hidden="true">${rows}</span>`;
+    for (let i = 0; i < 12; i++) rows += `<span>${WHISPER_LINE}</span>`;
+    return `<span class="page-whisper" style="line-height:2.025em" aria-hidden="true">${rows}</span>`;
   };
 
   const faceHTML = (r, idx) => {
@@ -712,25 +785,6 @@ function initSequence() {
 
   const leavesEl = $('.book-leaves', scene);
   const leaves = [];
-  for (let k = 0; k < leafCount; k++) {
-    const front = rungs[2 * k] || rungs[total - 1];
-    const back = rungs[2 * k + 1];
-    const li = document.createElement('li');
-    li.className = 'book-leaf';
-    li.style.setProperty('--i', k);
-    const frontIdx = 2 * k;
-    const backIdx = 2 * k + 1;
-    li.innerHTML =
-      `<div class="leaf-face leaf-front" style="--mad:${madnessOf(frontIdx).toFixed(3)}">${faceHTML(front, frontIdx)}</div>` +
-      `<div class="leaf-face leaf-back" style="--mad:${back ? madnessOf(backIdx).toFixed(3) : 1}">${back ? faceHTML(back, backIdx) : colophonHTML(1)}</div>`;
-    leavesEl.appendChild(li);
-    leaves.push({
-      el: li,
-      front: $('.seq-item', $('.leaf-front', li)),
-      back: $('.seq-item', $('.leaf-back', li)),
-      turned: false,
-    });
-  }
 
   // Swap the flat list for the book, keeping the controls that follow it.
   list.remove();
@@ -739,14 +793,18 @@ function initSequence() {
   const count = $('#book-count');
   const prevBtn = $('[data-book="prev"]', wrap);
   const nextBtn = $('[data-book="next"]', wrap);
-  const HOLD = 2800;      // ms a spread rests before the next page turns
-  const RESET_GAP = 230;  // ms between leaves riffling back at the end
+  const HOLD = 2800;       // ms a spread rests before the next page turns
+  const RIFFLE_MS = 240;   // ms one leaf takes to swing back during the riffle
+  const RESET_GAP = 300;   // ms between riffled leaves — one leaf in flight, never a pile
+  const CHUNK = 2;         // leaves built per task so the build is never one long block
 
-  let t = 0;              // number of leaves turned
-  let timer = null;
+  let t = 0;               // number of leaves turned
+  let built = 0;           // leaves currently in the DOM
+  let timer = 0;
   let paused = false;
   let inView = true;
   let resetting = false;
+  let riffle = false;
 
   /* Only the two pages facing the reader are interactive; each page keeps
      its last state so a turn touches just the buttons that changed. */
@@ -786,8 +844,20 @@ function initSequence() {
     t -= 1; render(); return true;
   }
 
+  /* The stylesheet flip is a full second long, so riffling the deck back at
+     the end used to leave five leaves mid-3D-transform at once — a pile of
+     preserve-3d layers to rasterize every frame. During the riffle each leaf
+     gets a short inline duration and they go one at a time; the inline value
+     is dropped again the moment the deck is closed. */
+  function setRiffle(on_) {
+    if (riffle === on_) return;
+    riffle = on_;
+    leaves.forEach((leaf) => { leaf.el.style.transitionDuration = on_ ? RIFFLE_MS + 'ms' : ''; });
+  }
+
   function riffleBack() {
-    if (t <= 0) { resetting = false; schedule(600); return; }
+    if (t <= 0) { resetting = false; setRiffle(false); schedule(600); return; }
+    setRiffle(true);
     turnPrev();
     timer = setTimeout(riffleBack, RESET_GAP);
   }
@@ -798,8 +868,11 @@ function initSequence() {
   }
 
   function tick() {
+    timer = 0;
     if (resetting) { riffleBack(); return; }
-    if (paused || !inView || reducedMotion.matches) { schedule(900); return; }
+    /* offscreen, hidden, motionless or still building: park until woken */
+    if (pageHidden.value || !inView || reducedMotion.matches || built < leafCount) return;
+    if (paused) { schedule(1200); return; }
     if (t < leafCount) {
       turnNext();
       schedule(HOLD);
@@ -811,20 +884,51 @@ function initSequence() {
 
   function manual(fn) {
     resetting = false;
+    setRiffle(false);
     clearTimeout(timer);
     fn();
     schedule(HOLD);
   }
 
-  // Click a page: right-hand page turns forward, left-hand page turns back.
-  leaves.forEach((leaf, k) => {
+  function buildLeaf(k) {
+    const frontIdx = 2 * k;
+    const backIdx = 2 * k + 1;
+    const front = rungs[frontIdx] || rungs[total - 1];
+    const back = rungs[backIdx];
+    const li = document.createElement('li');
+    li.className = 'book-leaf';
+    li.style.setProperty('--i', k);
+    li.innerHTML =
+      `<div class="leaf-face leaf-front" style="--mad:${madnessOf(frontIdx).toFixed(3)}">${faceHTML(front, frontIdx)}</div>` +
+      `<div class="leaf-face leaf-back" style="--mad:${back ? madnessOf(backIdx).toFixed(3) : 1}">${back ? faceHTML(back, backIdx) : colophonHTML(1)}</div>`;
+    leavesEl.appendChild(li);
+    const leaf = {
+      el: li,
+      front: $('.seq-item', $('.leaf-front', li)),
+      back: $('.seq-item', $('.leaf-back', li)),
+      turned: false,
+    };
+    leaves.push(leaf);
+    // Click a page: right-hand page turns forward, left-hand page turns back.
     on(leaf.front, 'click', () => {
       if (k === t) manual(turnNext);
     });
     on(leaf.back, 'click', () => {
       if (k === t - 1) manual(turnPrev);
     });
-  });
+  }
+
+  /* The cover and the first spread land synchronously; the rest of the tome is
+     parsed two leaves at a time on idle callbacks, so no single task carries
+     the whole book's parse + style + layout, and the pages are all there long
+     before a reader arriving at the section can see the spread. */
+  function buildMore() {
+    const end = Math.min(built + CHUNK, leafCount);
+    for (; built < end; built++) buildLeaf(built);
+    render();
+    if (built < leafCount) { idle(buildMore, 400); return; }
+    if (inView && !pageHidden.value && !paused && !reducedMotion.matches) schedule(1600);
+  }
 
   on(prevBtn, 'click', () => manual(turnPrev));
   on(nextBtn, 'click', () => manual(turnNext));
@@ -845,26 +949,28 @@ function initSequence() {
     if (!scene.contains(e.relatedTarget)) { paused = false; schedule(1200); }
   });
 
-  // Idle animations (float, halo pulse) only run while the book is on screen.
+  // Idle animations (float, halo pulse) and the auto-flip only run while the
+  // book is on screen; 160px of margin wakes it just before it comes into view.
   if ('IntersectionObserver' in window) {
     const io = new IntersectionObserver((entries) => {
       inView = entries[0].isIntersecting;
       scene.classList.toggle('is-live', inView);
-      if (inView) schedule(900); else clearTimeout(timer);
-    }, { threshold: 0.3 });
+      if (!inView) { clearTimeout(timer); timer = 0; return; }
+      if (built >= leafCount && !paused && !pageHidden.value) schedule(900);
+    }, { threshold: 0.02, rootMargin: '160px' });
     io.observe(scene);
   } else {
     scene.classList.add('is-live');
   }
 
   // Don't flip pages in a tab nobody is looking at.
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) clearTimeout(timer);
-    else if (inView && !paused) schedule(900);
+  onPageVisibility((hidden) => {
+    if (hidden) { clearTimeout(timer); timer = 0; }
+    else if (inView && !paused && built >= leafCount) schedule(900);
   });
 
   render();
-  if (!reducedMotion.matches) schedule(1600);
+  buildMore();
 }
 
 /* ────────────────────────────────────────────────────────────────
@@ -1237,18 +1343,21 @@ function boot() {
   safe('orbit', initOrbit);
   safe('heroOff', initHeroOff);
   safe('spotlight', initSpotlight);
-  safe('maggots', initMaggots);
   safe('lazy', initLazy);
   safe('chrome', initChrome);
-  try {
-    initGitHub().catch((err) => {
-      console.error('GitHub signal failed', err);
-      setArchiveNote('offline');
-    });
-  } catch (err) {
-    console.error('GitHub signal failed', err);
-    setArchiveNote('offline');
-  }
+  /* The crawling maggots and the GitHub ledger are not on the first paint's
+     critical path: they ride an idle callback so their DOM (a score of SMIL
+     runs, three repo cards) never lands on the initial style + layout pass. */
+  idle(() => safe('maggots', initMaggots), 900);
+  idle(() => {
+    const github = () => {
+      initGitHub().catch((err) => {
+        console.error('GitHub signal failed', err);
+        setArchiveNote('offline');
+      });
+    };
+    safe('github', github);
+  }, 1500);
 }
 
 if (document.readyState === 'loading') {

@@ -59,7 +59,9 @@
   --panel-solid: #efece6;
   --panel-2: #e2dfd8;
   --card: rgba(241, 239, 233, .9);
-  --glass: rgba(236, 234, 228, .80);
+  /* --glass is the nav/pill surface: opaque enough to read without a
+     backdrop blur (which re-samples the live scene every frame) */
+  --glass: rgba(236, 234, 228, .93);
   --ink: #141312;
   --ink-2: #2c2a27;
   --muted: #56534e;
@@ -82,8 +84,8 @@
   --hero-scrim: rgba(233, 231, 226, .80);
   --hero-scrim-strong: rgba(235, 233, 228, .94);
   --scrim-text: rgba(236, 234, 229, .90);
-  --text-shadow: 0 1px 0 rgba(255, 255, 255, .45), 0 0 12px rgba(236, 234, 229, .75);
-  --grad-glow: drop-shadow(0 1px 0 rgba(255, 255, 255, .6));
+  /* tight 1px shadow only — a wide soft halo reads as blurry text */
+  --text-shadow: 0 1px 1px rgba(255, 255, 255, .40);
 
   --sq-a: #e3e0d9;
   --sq-b: #262421;
@@ -130,7 +132,7 @@ html[data-theme="dark"] {
   --panel-solid: #0f1c33;
   --panel-2: #13223c;
   --card: rgba(13, 26, 48, .86);
-  --glass: rgba(9, 18, 34, .74);
+  --glass: rgba(9, 18, 34, .90);
   --ink: #ece6d8;
   --ink-2: #d8d1c1;
   --muted: #a3b4cc;
@@ -153,8 +155,7 @@ html[data-theme="dark"] {
   --hero-scrim: rgba(5, 10, 19, .72);
   --hero-scrim-strong: rgba(6, 11, 20, .90);
   --scrim-text: rgba(5, 11, 22, .88);
-  --text-shadow: 0 2px 6px rgba(0, 0, 0, .85), 0 0 18px rgba(3, 8, 18, .8);
-  --grad-glow: drop-shadow(0 2px 10px rgba(0, 0, 0, .8));
+  --text-shadow: 0 1px 2px rgba(0, 0, 0, .55);
 
   --sq-a: #d9d3c4;
   --sq-b: #101a2c;
@@ -182,9 +183,8 @@ html[data-theme="dark"] {
 html {
   font-size: 16px;
   scroll-behavior: smooth;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
+  /* no -webkit-font-smoothing / text-rendering overrides: both thin out and
+     soften glyphs on macOS and force extra shaping work per text run */
   background: var(--bg);
 }
 
@@ -216,18 +216,18 @@ body::before {
     radial-gradient(120% 78% at 14% -6%, rgba(255, 255, 255, .55), transparent 60%),
     radial-gradient(90% 62% at 92% 8%, rgba(110, 108, 102, .14), transparent 62%),
     radial-gradient(100% 52% at 50% 106%, rgba(86, 84, 80, .16), transparent 68%),
-    repeating-linear-gradient(0deg, rgba(20, 19, 18, .022) 0 1px, transparent 1px 4px),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E"),
     linear-gradient(180deg, #dedddb 0%, var(--bg) 42%, var(--bg-2) 100%);
-  background-size: auto, auto, auto, auto, 140px 140px, auto;
-  background-blend-mode: normal, normal, normal, normal, multiply, normal;
-  background-position: center, center, center, center, 0 0, center;
+  background-size: auto, auto, auto, 140px 140px, auto;
+  background-blend-mode: normal, normal, normal, multiply, normal;
+  background-position: center, center, center, 0 0, center;
   opacity: 1;
 }
 
 /* Dark backdrop: visibly WOVEN dark-blue cloth with folds + grain.
-   Layered twill: horizontal weft, vertical warp, diagonal weave,
-   soft folds, dusty-blue highlights, near-black gloomy edges. */
+   Layered twill: vertical warp, horizontal weft, diagonal weave, soft
+   folds, a dusty-blue highlight, grain and near-black gloomy edges.
+   Layer count is kept tight: this paints at full viewport size. */
 html[data-theme="dark"] body::before {
   background-color: #0a1220;
   background-image:
@@ -247,12 +247,8 @@ html[data-theme="dark"] body::before {
       rgba(34, 64, 108, .24) 2px 5px,
       rgba(2, 6, 12, .52) 5px 7px,
       transparent 7px 10px),
-    repeating-linear-gradient(-45deg,
-      rgba(0, 0, 0, .40) 0 2px,
-      transparent 2px 7px),
-    /* dusty blue highlights / soft folds */
+    /* dusty blue highlight / soft fold */
     radial-gradient(120% 82% at 16% -4%, rgba(84, 126, 184, .34), transparent 58%),
-    radial-gradient(96% 70% at 88% 14%, rgba(54, 92, 148, .26), transparent 62%),
     linear-gradient(112deg,
       rgba(0, 0, 0, .50) 0%,
       rgba(0, 0, 0, 0) 18%,
@@ -265,8 +261,8 @@ html[data-theme="dark"] body::before {
     /* gloomy edges */
     radial-gradient(128% 104% at 50% 36%, transparent 52%, rgba(2, 5, 12, .52) 100%),
     linear-gradient(180deg, #101d38 0%, #0b1528 46%, #070e1c 100%);
-  background-size: auto, auto, auto, auto, auto, auto, auto, 140px 140px, auto, auto;
-  background-blend-mode: normal, normal, normal, normal, normal, normal, normal, soft-light, normal, normal;
+  background-size: auto, auto, auto, auto, auto, 140px 140px, auto, auto;
+  background-blend-mode: normal, normal, normal, normal, normal, soft-light, normal, normal;
 }
 
 h1, h2, h3, h4, p, ul, ol, figure { margin-top: 0; }
@@ -350,7 +346,6 @@ main:focus { outline: none; }
   position: absolute;
   inset: 0;
   background: linear-gradient(180deg, var(--wash-1) 0%, var(--wash-2) 38%, var(--wash-3) 100%);
-  transition: background .6s ease;
 }
 /* When the 3D scene is live, thin the wash so the scene stays visible at
    the top and fades into paper/cloth behind the content. The scene brings
@@ -374,10 +369,11 @@ body:not(.has-room) .vignette { opacity: .62; }
   position: absolute;
   border-radius: 50%;
   background: radial-gradient(closest-side, var(--fog-a), transparent 72%);
-  will-change: transform;
   opacity: .92;
   pointer-events: none;
 }
+/* the drift is translate-only: scaling a 90vmax gradient re-samples the
+   whole texture every frame (and softens it) for almost no visual gain */
 .fog-band.f1 { width: 92vmax; height: 58vmax; left: -22vmax; top: -16vmax; animation: drift1 48s ease-in-out infinite alternate; }
 .fog-band.f2 { width: 78vmax; height: 52vmax; right: -20vmax; top: 16%; background: radial-gradient(closest-side, var(--fog-b), transparent 72%); animation: drift2 60s ease-in-out infinite alternate; }
 .fog-band.f3 { width: 112vmax; height: 46vmax; left: 8%; bottom: -20vmax; background: radial-gradient(closest-side, var(--fog-c), transparent 72%); animation: drift3 68s ease-in-out infinite alternate; }
@@ -420,13 +416,13 @@ body:not(.has-room) .vignette { opacity: .62; }
   border-radius: 50%;
   pointer-events: none;
   z-index: var(--z-atmos);
-  background: radial-gradient(circle, rgba(255, 255, 255, .22), transparent 66%);
-  mix-blend-mode: soft-light;
-  will-change: transform;
+  /* plain alpha instead of soft-light: a blended 560px disc chasing the
+     cursor forced a backdrop re-blend against the live scene on every move */
+  background: radial-gradient(circle, rgba(255, 255, 255, .17), transparent 66%);
   opacity: .9;
 }
 html[data-theme="dark"] #lamp {
-  background: radial-gradient(circle, rgba(139, 200, 255, .16), transparent 66%);
+  background: radial-gradient(circle, rgba(139, 200, 255, .14), transparent 66%);
 }
 
 /* scroll progress */
@@ -465,7 +461,9 @@ html[data-theme="dark"] #intro {
   font-family: var(--font-display);
   font-size: clamp(19px, 4.5vw, 48px);
   line-height: 1.15;
-  letter-spacing: .06em;
+  /* static tracking: animating letter-spacing re-laid out the line and
+     re-rasterised the glyphs on every frame of the opening curtain */
+  letter-spacing: .18em;
   color: var(--ink);
   text-align: center;
   max-width: 100%;
@@ -509,9 +507,9 @@ section[id], header[id] { scroll-margin-top: 104px; }
   padding: 7px 8px 7px 16px;
   border: 1px solid var(--line);
   border-radius: 999px;
+  /* --glass is near-opaque on purpose: a backdrop blur here re-sampled the
+     live 3D scene behind the fixed pill on every frame */
   background: var(--glass);
-  -webkit-backdrop-filter: blur(16px) saturate(1.15);
-  backdrop-filter: blur(16px) saturate(1.15);
   box-shadow: var(--shadow-sm);
   transition: box-shadow .3s ease, border-color .3s ease, background-color .3s ease;
 }
@@ -606,8 +604,19 @@ section[id], header[id] { scroll-margin-top: 104px; }
   text-decoration: none;
   white-space: nowrap;
   box-shadow: 0 6px 20px -8px rgba(200, 16, 46, .75), inset 0 1px 0 rgba(255, 255, 255, .22);
-  animation: chessGlow 3.8s ease-in-out infinite;
   transition: transform .25s var(--ease-spring), box-shadow .3s ease, background-color .2s ease;
+}
+/* the breathing glow lives on a pseudo layer so the pulse is a composited
+   opacity change instead of a per-frame box-shadow repaint */
+.nav-chess::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: 0 6px 24px -4px rgba(200, 16, 46, .9);
+  opacity: .6;
+  animation: chessGlow 3.8s ease-in-out infinite alternate;
 }
 .nav-chess-ico { font-size: 15px; line-height: 1; }
 .nav-chess:hover {
@@ -703,8 +712,6 @@ html[data-theme="light"] .theme-toggle .ico-moon { display: block; }
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--glass);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
   font-family: var(--font-mono);
   font-size: 17px;
   line-height: 1.4;
@@ -737,8 +744,9 @@ html[data-theme="light"] .theme-toggle .ico-moon { display: block; }
   height: 100%;
   overflow: visible;
   pointer-events: none;
+  /* static tilt: a continuously rotating layer re-sampled the ring text
+     every frame, which is what made it look soft */
   transform: rotate(-5deg);
-  animation: orbitTilt 20s ease-in-out infinite alternate;
 }
 .orbit-track {
   fill: none;
@@ -765,7 +773,8 @@ html[data-theme="light"] .theme-toggle .ico-moon { display: block; }
   line-height: .92;
   letter-spacing: .04em;
   color: var(--ink);
-  filter: drop-shadow(0 0 26px var(--glow));
+  /* no filter here: a drop-shadow filter forces the wordmark into an
+     offscreen layer and rasterises it at lower fidelity than live text */
 }
 .hero-core {
   position: relative;
@@ -774,16 +783,19 @@ html[data-theme="light"] .theme-toggle .ico-moon { display: block; }
   color: var(--ink);
 }
 @supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  /* the sheen is painted once and parked centred: animating background-position
+     under background-clip:text repainted the whole wordmark every frame */
   .hero-core {
     background-image: linear-gradient(100deg,
       var(--ink) 0%, var(--ink) 38%, var(--steel) 46%,
       var(--accent-text) 50%, var(--steel) 54%, var(--ink) 62%, var(--ink) 100%);
     background-size: 260% 100%;
+    background-position: 50% 50%;
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
     color: transparent;
-    animation: shimmer 7.5s linear infinite;
+    text-shadow: none;
   }
 }
 /* layered glitch / fog echoes of the wordmark */
@@ -2155,8 +2167,7 @@ html[data-theme="dark"] .panel::before { border-color: var(--stitch); }
     -webkit-text-fill-color: transparent;
     color: transparent;
     text-shadow: none;
-    filter: var(--grad-glow);
-    animation: shimmer 10s linear infinite;
+    background-position: 50% 50%;
   }
 }
 .epi-copy {
@@ -2293,10 +2304,6 @@ html.reveal-armed .reveal.in {
 }
 
 /* ── Keyframes ──────────────────────────────────────────────── */
-@keyframes shimmer {
-  0% { background-position: 130% 50%; }
-  100% { background-position: -190% 50%; }
-}
 @keyframes glitchA {
   0%, 84%, 100% { transform: translate3d(-4px, 0, 0); clip-path: inset(14% 0 74% 0); opacity: .62; }
   85% { transform: translate3d(-10px, 0, 0); clip-path: inset(22% 0 68% 0); opacity: .85; }
@@ -2315,25 +2322,21 @@ html.reveal-armed .reveal.in {
   93% { transform: translate3d(13px, 0, 0); opacity: .45; }
   95% { transform: translate3d(7px, 0, 0); opacity: .34; }
 }
-@keyframes orbitTilt {
-  from { transform: rotate(-5deg); }
-  to { transform: rotate(-1.5deg); }
-}
 @keyframes ticker {
   from { transform: translate3d(0, 0, 0); }
   to { transform: translate3d(-50%, 0, 0); }
 }
 @keyframes drift1 {
-  from { transform: translate3d(-3%, -2%, 0) scale(1); }
-  to { transform: translate3d(6%, 5%, 0) scale(1.08); }
+  from { transform: translate3d(-3%, -2%, 0); }
+  to { transform: translate3d(6%, 5%, 0); }
 }
 @keyframes drift2 {
-  from { transform: translate3d(4%, 2%, 0) scale(1.04); }
-  to { transform: translate3d(-5%, -3%, 0) scale(.96); }
+  from { transform: translate3d(4%, 2%, 0); }
+  to { transform: translate3d(-5%, -3%, 0); }
 }
 @keyframes drift3 {
-  from { transform: translate3d(-4%, 3%, 0) scale(.98); }
-  to { transform: translate3d(5%, -4%, 0) scale(1.06); }
+  from { transform: translate3d(-4%, 3%, 0); }
+  to { transform: translate3d(5%, -4%, 0); }
 }
 @keyframes moonBreath {
   from { opacity: .78; transform: scale(1); }
@@ -2348,8 +2351,8 @@ html.reveal-armed .reveal.in {
   70%, 100% { box-shadow: 0 0 0 12px rgba(200, 16, 46, 0); }
 }
 @keyframes chessGlow {
-  0%, 100% { box-shadow: 0 6px 20px -8px rgba(200, 16, 46, .7), inset 0 1px 0 rgba(255, 255, 255, .22); }
-  50% { box-shadow: 0 10px 30px -6px rgba(200, 16, 46, .95), inset 0 1px 0 rgba(255, 255, 255, .3); }
+  from { opacity: .45; }
+  to { opacity: 1; }
 }
 @keyframes statPulse {
   0% { transform: scale(1); }
@@ -2365,8 +2368,8 @@ html.reveal-armed .reveal.in {
   100% { opacity: 0; visibility: hidden; }
 }
 @keyframes introStretch {
-  from { opacity: 0; letter-spacing: .06em; transform: scale(.98); }
-  to { opacity: 1; letter-spacing: .18em; transform: scale(1); }
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
 }
 
 /* ── Low-power devices ──────────────────────────────────────── */
@@ -2377,36 +2380,29 @@ html.reveal-armed .reveal.in {
 .low-power .fmark,
 .low-power .dotpulse,
 .low-power .tb-piece,
-.low-power .nav-chess { animation: none !important; }
+.low-power .nav-chess,
+.low-power .nav-chess::after { animation: none !important; }
 .low-power .grain { display: none; }
 .low-power #lamp { display: none; }
 .low-power #intro { display: none !important; }
-.low-power .fog-band { will-change: auto; }
-.low-power .site-nav,
-.low-power .page-id { -webkit-backdrop-filter: none; backdrop-filter: none; }
 html.no-webgl #roomCanvas, html.no-webgl .room-toggle { display: none !important; }
 .low-power .hero-glitch,
 .low-power .hero-maggots { display: none; }
 .low-power .hero-name::before,
 .low-power .hero-name::after { animation: none !important; opacity: .22; }
-.low-power .hero-core,
-.low-power .epi-line { animation: none !important; background-position: 50% 50%; }
-@media (prefers-reduced-motion: reduce) {
-  .hero-core, .epi-line { animation: none !important; background-position: 50% 50%; }
-}
 .low-power .ticker-track { animation-duration: 120s; }
 .low-power .seq-motto { transition-duration: .2s; }
 .low-power #birdSoundToggle { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .low-power .page-whisper { mix-blend-mode: normal; opacity: .12; }
 .low-power .book, .low-power .book-halo::after { animation: none !important; }
-.low-power .hero-name, .low-power .epi-line { filter: none; }
+/* the masked conic-gradient halo is the biggest single paint in the tome */
+.low-power .book-halo::before { display: none; }
 
 /* Pause hero paint/animation work while the cover is scrolled out of view
    (html.hero-off is toggled by app.js via IntersectionObserver). */
-html.hero-off .hero-core,
+html.hero-off .hero-glitch,
 html.hero-off .hero-name::before,
-html.hero-off .hero-name::after,
-html.hero-off .hero-orbit { animation-play-state: paused !important; }
+html.hero-off .hero-name::after { animation-play-state: paused !important; }
 
 /* ── Higher contrast request: strengthen ink, lines and drop glass ── */
 @media (prefers-contrast: more) {
@@ -2423,7 +2419,6 @@ html.hero-off .hero-orbit { animation-play-state: paused !important; }
     --line: rgba(214, 229, 248, .45);
     --line-strong: rgba(214, 229, 248, .82);
   }
-  .site-nav, .page-id { -webkit-backdrop-filter: none; backdrop-filter: none; }
   .hero-glitch, .hero-name::before, .hero-name::after { opacity: 0; }
   .divider { opacity: .9; }
   .orbit-track { opacity: .6; }
@@ -2440,8 +2435,7 @@ html.hero-off .hero-orbit { animation-play-state: paused !important; }
   }
   #intro { display: none !important; }
   #lamp { display: none !important; }
-  .fog-band, .ticker-track, .hero-orbit { will-change: auto; }
-  .ticker-track { animation: none !important; width: auto; flex-wrap: wrap; }
+  .ticker-track { animation: none !important; will-change: auto; width: auto; flex-wrap: wrap; }
   .ticker-group[aria-hidden="true"] { display: none; }
   .ticker-group { white-space: normal; padding: 0 16px; line-height: 2; }
   .tarot-card:hover .tarot-inner, .tarot-card:focus-visible .tarot-inner { transform: none; }
@@ -2574,14 +2568,12 @@ html.hero-off .hero-orbit { animation-play-state: paused !important; }
   .pager { justify-content: center; }
   .pg-num { order: 3; width: 100%; text-align: center; }
   .divider svg { height: 32px; }
-  .site-nav, .page-id { -webkit-backdrop-filter: none; backdrop-filter: none; }
   #totop { right: 14px; bottom: 76px; width: 46px; height: 46px; }
   .room-toggle { right: 14px; bottom: 16px; }
   /* phones: hold the atmosphere still instead of compositing huge moving
      fog / moon / wordmark layers over the live 3D canvas */
-  .fog-band, .crimson-moon, .hero-orbit, .brand-mark, .fmark, .dotpulse, .tb-piece, .nav-chess { animation: none; }
-  .fog-band { will-change: auto; }
-  .hero-core, .epi-line { animation: none !important; background-position: 50% 50%; }
+  .fog-band, .crimson-moon, .brand-mark, .fmark, .dotpulse, .tb-piece,
+  .nav-chess, .nav-chess::after { animation: none; }
   .crimson-moon { top: 6vh; right: 6vw; width: clamp(64px, 16vw, 110px); opacity: .74; }
 }
 

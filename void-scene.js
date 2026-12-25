@@ -17,8 +17,12 @@
                 html[data-theme="dark"|"light"], window 'atlas-theme'
                 event, html.low-power, prefers-reduced-motion.
 
-   Render resolution is deliberately sub-native and upscaled by CSS so
-   the scene stays cheap and slightly painterly (like the old room).
+   Render resolution is native: the drawing buffer follows the canvas'
+   own CSS box times min(devicePixelRatio, 2), so the scene is crisp on
+   high-DPI screens. Two things lower it again — html.low-power, and an
+   adaptive tier that steps the ratio down while frames stay slow. The
+   loop runs only while the canvas is on screen, the tab is visible, fog
+   is on and motion is allowed.
    ══════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
@@ -102,6 +106,19 @@
   var quality = 'soft';
   var sharp = false, roomOff = false, userPaused = false;
   var ctxLost = false;
+
+  /* ── resolution tiers ─────────────────────────────────────────── */
+  /* Native device pixels are the baseline; the old 0.70 x min(dpr, 1.25)
+     cap was what made the scene look soft. Below that ceiling only three
+     things move the ratio: html.low-power, the SHARP supersample, and the
+     adaptive tier that steps down while measured frames stay slow. */
+  var DPR_CAP = 2;
+  var RES_FLOOR = 0.6;                /* adaptive tier stops here */
+  var MAX_PIXELS = 6000000;           /* desktop drawing-buffer budget */
+  var MAX_PIXELS_MOB = 2400000;
+  var MAX_PIXELS_LOW = 1400000;
+  var resScale = 1;                   /* adaptive multiplier, only lowers */
+  var appliedW = 0, appliedH = 0, appliedPR = 0, appliedDPR = 0;
   /* viewport gating: the canvas is fixed behind the page and the content
      below the hero is opaque, so the loop rests whenever #hero is away.
      Pages without a #hero stay always-in-view (chess.html, demo). */
@@ -118,6 +135,9 @@
   /* particle drift integrates on alternating frames with carried dt */
   var partFlip = false, partCarry = 0;
 
+  /* frame pacing / adaptive quality */
+  var lastRaf = 0, rafGap = 16.7, drawCost = 0, slowStreak = 0;
+
   /* crowd */
   var FIG = null;
   var walkSamples = null, walkCount = 0, L_WALK = 0, S_WALK = 0, S_STAIR = 0, S_TOTAL = 0;
@@ -128,7 +148,8 @@
 
   /* camera state */
   var cam = { mx: 0, my: 0, mxT: 0, myT: 0, scroll: 0, tScroll: 0 };
-  var mobView = false, maxScroll = 0;
+  var mobView = false, maxScroll = 0, scrollTarget = 0;
+  var mqDpr = null;
 
   /* ── small helpers ────────────────────────────────────────────── */
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
@@ -577,7 +598,9 @@
         '  col = mix(col, uLow, smoothstep(uSplit + 5.0, uSplit - 30.0, y));',
         '  vec2 p = vec2(vWorld.x * 0.013, y * 0.05);',
         '  float n = fbm(p + vec2(uTime * 0.011, -uTime * 0.0035));',
-        '  float n2 = uDetail > 0.5 ? fbm(p * 2.3 + vec2(-uTime * 0.018, uTime * 0.006) + 4.7) : n;',
+        /* the detail layer is one octave, not a second full fbm(): the sky
+           covers every pixel, so that loop was the scene's costliest shader */
+        '  float n2 = uDetail > 0.5 ? vnoise(p * 2.3 + vec2(-uTime * 0.018, uTime * 0.006) + 4.7) : n;',
         '  float clouds = (n * 0.62 + n2 * 0.38 - 0.5) * 2.0;',
         '  float band = exp(-pow((y - uSplit) / 24.0, 2.0));',
         '  col *= 1.0 + clouds * uNoise * (0.45 + 0.75 * band);',
@@ -620,7 +643,7 @@
         'void main(){',
         '  vec2 p = vWorld.xz * 0.016;',
         '  float n = fbm(p + vec2(uTime * 0.014, uTime * 0.009));',
-        '  float n2 = uDetail > 0.5 ? fbm(p * 2.4 - vec2(uTime * 0.022, -uTime * 0.008) + 3.1) : n;',
+        '  float n2 = uDetail > 0.5 ? vnoise(p * 2.4 - vec2(uTime * 0.022, -uTime * 0.008) + 3.1) : n;',
         '  float c = smoothstep(0.28, 0.78, n * 0.62 + n2 * 0.38);',
         '  vec3 col = mix(uSeaA, uSeaB, c);',
         '  float r = length(vWorld.xz - vec2(0.0, 0.8));',
@@ -1397,8 +1420,10 @@
     tmpShadow = new THREE.Matrix4();
   }
 
-  function applyLocal(mesh, idx, root, px, py, pz, rz, sx, sy) {
-    var c = Math.cos(rz), s = Math.sin(rz);
+  /* Takes cos/sin of the limb angle instead of the angle itself: the
+     crowd reuses one pair per mirrored limb, which removes 6 trig calls
+     per figure per frame. */
+  function applyLocalRC(mesh, idx, root, px, py, pz, c, s, sx, sy) {
     tmpLocal.set(
       c * sx, -s * sy, 0, px,
       s * sx, c * sy, 0, py,
@@ -1495,10 +1520,11 @@
       var yaw = Math.atan2(camX - px, camZ - pz);
       var cy = Math.cos(yaw), sy = Math.sin(yaw);
       var amp = f.legAmp * (climbing ? 0.72 : 1);
-      var swing = Math.sin(phase) * amp;
+      var sinP = Math.sin(phase);
+      var swing = sinP * amp;
       var bob;
       if (f.stand) bob = 0;
-      else if (climbing) bob = 0.05 * Math.abs(Math.sin(phase));
+      else if (climbing) bob = 0.05 * Math.abs(sinP);
       else bob = 0.018 * Math.abs(Math.cos(phase));
       rootMat.set(
         cy * H, 0, sy * H, px,
@@ -1511,13 +1537,16 @@
       var leanA = f.lean + (f.stand ? Math.sin(phase) * 0.015 : 0.032 * Math.sin(phase * 2)) + (climbing ? 0.11 : 0);
       var bw = f.type === 'child' ? 0.5 : (f.type === 'elder' ? 0.55 : 0.46);
       var sL = Math.sin(leanA), cL = Math.cos(leanA);
-      applyLocal(bodyMesh, f.slot, rootMat, 0.19 * sL, hip - 0.19 * cL, 0, leanA, bw * bulk, 0.78);
+      applyLocalRC(bodyMesh, f.slot, rootMat, 0.19 * sL, hip - 0.19 * cL, 0, cL, sL, bw * bulk, 0.78);
 
       var armSwing = swing * 0.78;
-      applyLocal(legMesh, f.idx * 2, rootMat, -0.05 * bulk, hip, 0, swing, 0.17 * bulk, 0.50);
-      applyLocal(legMesh, f.idx * 2 + 1, rootMat, 0.05 * bulk, hip, 0, -swing, 0.17 * bulk, 0.50);
-      applyLocal(armMesh, f.idx * 2, rootMat, -0.155 * bulk, 0.84, 0, -0.08 - armSwing, 0.105 * bulk, 0.50);
-      applyLocal(armMesh, f.idx * 2 + 1, rootMat, 0.155 * bulk, 0.84, 0, 0.08 + armSwing, 0.105 * bulk, 0.50);
+      var cSw = Math.cos(swing), sSw = Math.sin(swing);
+      applyLocalRC(legMesh, f.idx * 2, rootMat, -0.05 * bulk, hip, 0, cSw, sSw, 0.17 * bulk, 0.50);
+      applyLocalRC(legMesh, f.idx * 2 + 1, rootMat, 0.05 * bulk, hip, 0, cSw, -sSw, 0.17 * bulk, 0.50);
+      var armA = 0.08 + armSwing;
+      var cArm = Math.cos(armA), sArm = Math.sin(armA);
+      applyLocalRC(armMesh, f.idx * 2, rootMat, -0.155 * bulk, 0.84, 0, cArm, -sArm, 0.105 * bulk, 0.50);
+      applyLocalRC(armMesh, f.idx * 2 + 1, rootMat, 0.155 * bulk, 0.84, 0, cArm, sArm, 0.105 * bulk, 0.50);
       if (onStairs) {
         shadowMesh.setMatrixAt(f.idx, ZERO_M);
       } else {
@@ -1593,8 +1622,12 @@
   }
 
   function start() {
+    /* MSAA on the default framebuffer costs a full-screen resolve every
+       frame and buys almost nothing once the buffer is already at native
+       DPR (>=1.5x); keep it for 1x screens, drop it on retina and low power */
+    var dprAtBoot = window.devicePixelRatio || 1;
     renderer = new THREE.WebGLRenderer({
-      canvas: canvas, antialias: !lowPowerClass, alpha: false,
+      canvas: canvas, antialias: !lowPowerClass && dprAtBoot < 1.5, alpha: false,
       powerPreference: 'low-power', stencil: false, depth: true
     });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1672,12 +1705,20 @@
       tgl.addEventListener('click', cycleRoom);
     }
 
-    window.addEventListener('resize', onResize, { passive: true });
-    window.addEventListener('orientationchange', onResize, { passive: true });
+    window.addEventListener('resize', queueResize, { passive: true });
+    window.addEventListener('orientationchange', queueResize, { passive: true });
     window.addEventListener('load', measureScroll, { once: true });
     if ('ResizeObserver' in window) {
       try { new ResizeObserver(measureScroll).observe(document.body); } catch (e) {}
+      /* the canvas' own box, not the viewport: a zoom or a container
+         change resizes the drawing buffer to match what CSS paints */
+      try { new ResizeObserver(queueResize).observe(canvas); } catch (e) {}
     }
+    /* browser zoom and monitor swaps change devicePixelRatio without a
+       resize event; the resolution media query does fire on the change */
+    watchDpr();
+    /* scroll is read in the passive handler, never inside the frame loop */
+    window.addEventListener('scroll', readScroll, { passive: true });
     window.addEventListener('pagehide', function () { stopLoop(); });
     window.addEventListener('pageshow', function (e) {
       if (e.persisted) syncLoop();
@@ -1689,7 +1730,7 @@
       applyTheme(t);
     });
 
-    document.addEventListener('visibilitychange', syncLoop);
+    document.addEventListener('visibilitychange', onVisibility);
     onMedia(mqReduce, function () {
       reduced = !!(mqReduce && mqReduce.matches);
       if (reduced) { stopLoop(); renderOnce(staticTime); }
@@ -1707,45 +1748,108 @@
     }, false);
   }
 
+  function onVisibility() {
+    if (!document.hidden) readScroll();
+    syncLoop();
+  }
+
+  /* Coalesce resize / DPR / container changes into one buffer swap per
+     frame; resizeRenderer itself is a no-op when nothing moved. */
   var resizeQueued = false;
-  function onResize() {
+  function queueResize() {
     if (resizeQueued) return;
     resizeQueued = true;
     requestAnimationFrame(function () {
       resizeQueued = false;
-      resizeRenderer(true);
-      if (reduced || !active) renderOnce(staticTime);
+      if (resizeRenderer(false) && (reduced || !active)) renderOnce(staticTime);
     });
+  }
+
+  function watchDpr() {
+    if (!window.matchMedia) return;
+    if (mqDpr) {
+      if (mqDpr.removeEventListener) mqDpr.removeEventListener('change', onDprChange);
+      else if (mqDpr.removeListener) mqDpr.removeListener(onDprChange);
+    }
+    var dpr = Math.round((window.devicePixelRatio || 1) * 100) / 100;
+    mqDpr = window.matchMedia('(resolution: ' + dpr + 'dppx)');
+    onMedia(mqDpr, onDprChange);
+  }
+  function onDprChange() {
+    watchDpr();
+    queueResize();
+  }
+
+  function readScroll() {
+    scrollTarget = maxScroll > 8 ? clamp((window.scrollY || 0) / maxScroll, 0, 1) : 0;
   }
 
   function measureScroll() {
     var doc = document.documentElement;
     maxScroll = Math.max(0, doc.scrollHeight - doc.clientHeight);
+    readScroll();
   }
 
-  function pixelRatioNow() {
-    var mob = mobView;
-    var dprCap = Math.min(window.devicePixelRatio || 1, 1.25);
-    var s = sharp ? 0.95 : (mob ? 0.62 : 0.70);
-    if (lowPowerClass) s *= 0.72;
-    var pr = s * dprCap;
-    var maxPx = lowPowerClass ? 620000 : (mob ? 1150000 : 1900000);
-    var px = window.innerWidth * window.innerHeight * pr * pr;
+  /* Native device pixels (capped at 2x) — or the SHARP supersample — are
+     the starting point; low power and the adaptive tier scale that down,
+     and the pixel budget keeps an extreme window from allocating a buffer
+     the GPU cannot fill in time. */
+  function pixelRatioNow(w, h, mob) {
+    var dpr = Math.min(window.devicePixelRatio || 1, DPR_CAP);
+    var scale = resScale;
+    if (lowPowerClass) scale *= 0.75;
+    else if (sharp) scale *= 1.25;
+    var pr = dpr * scale;
+    var maxPx = lowPowerClass ? MAX_PIXELS_LOW : (mob ? MAX_PIXELS_MOB : MAX_PIXELS);
+    var px = Math.max(1, w) * Math.max(1, h) * pr * pr;
     if (px > maxPx) pr *= Math.sqrt(maxPx / px);
-    return clamp(pr, 0.32, 1.5);
+    return clamp(pr, 0.5, DPR_CAP * 1.5);
   }
 
+  /* The canvas is fixed behind the page, so its own layout box is the
+     authoritative size (the viewport is only a fallback before layout).
+     Returns true when the drawing buffer was actually reallocated:
+     setPixelRatio/setSize are never called on a no-op resize. */
   function resizeRenderer(force) {
-    if (!renderer) return;
-    var w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight);
+    if (!renderer) return false;
+    var w = Math.max(1, canvas.clientWidth || window.innerWidth || 1);
+    var h = Math.max(1, canvas.clientHeight || window.innerHeight || 1);
     var mob = mobView = (w < 760 || w / h < 0.82);
-    camera.aspect = w / h;
-    camera.fov = mob ? 54 : 50;
-    camera.updateProjectionMatrix();
-    renderer.setPixelRatio(pixelRatioNow());
+    var dpr = window.devicePixelRatio || 1;
+    var pr = pixelRatioNow(w, h, mob);
+    var fov = mob ? 54 : 50;
+    if (!force && w === appliedW && h === appliedH && pr === appliedPR && dpr === appliedDPR) return false;
+    var resized = w !== appliedW || h !== appliedH;
+    appliedW = w; appliedH = h; appliedPR = pr; appliedDPR = dpr;
+    if (camera.aspect !== w / h || camera.fov !== fov) {
+      camera.aspect = w / h;
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
+    renderer.setPixelRatio(pr);
+    /* updateStyle=false: void-scene.css sizes the canvas (fixed, inset 0,
+       100%), so the layout box and the buffer stay in step and the scene
+       is never stretched */
     renderer.setSize(w, h, false);
-    measureScroll();
-    if (!force && !active) renderOnce(staticTime);
+    if (resized) measureScroll();
+    return true;
+  }
+
+  /* Adaptive tier: sustained slow frames lower the resolution one step
+     (never below RES_FLOOR, never raised again, so there is no blur /
+     sharp shimmer). A late rAF tick plus our own draw cost over half the
+     frame budget counts as slow, as does a tick gap that is late on its
+     own — 90 consecutive slow frames is 3-4 s, long enough that a single
+     GC pause or theme flip can never trigger it. */
+  function noteFrameCost(costMs, interval) {
+    drawCost += (costMs - drawCost) * 0.25;
+    var slow = rafGap > 40 || (rafGap > 26 && drawCost > interval * 0.55);
+    if (slow) slowStreak++; else slowStreak = slowStreak > 0 ? slowStreak - 2 : 0;
+    if (slowStreak < 90 || resScale <= RES_FLOOR + 0.001) return;
+    slowStreak = 0;
+    resScale = Math.max(RES_FLOOR, resScale * 0.78);
+    lastRaf = 0;
+    resizeRenderer(false);      /* the next frame draws at the lower ratio */
   }
 
   function applyTheme(darkArg) {
@@ -1851,6 +1955,7 @@
     if (active || !renderer) return;
     active = true;
     lastDraw = 0;
+    lastRaf = 0;
     lastNow = performance.now();
     rafId = requestAnimationFrame(frame);
   }
@@ -1863,15 +1968,25 @@
     if (!active) return;
     if (!shouldRun()) { stopLoop(); return; }
     rafId = requestAnimationFrame(frame);
+    /* smoothed rAF tick gap: a tick that arrives late means the GPU or the
+       compositor is behind, which is the cheap signal the adaptive tier
+       needs (the capped draw rate alone cannot tell us) */
+    if (lastRaf) rafGap += (Math.min(120, now - lastRaf) - rafGap) * 0.1;
+    lastRaf = now;
+    /* a DPR change (browser zoom, monitor swap) resizes the buffer once */
+    if ((window.devicePixelRatio || 1) !== appliedDPR) resizeRenderer(false);
     /* soft tier is deliberately below 30fps: the scene is a fogged
-       silhouette at sub-native res, so the drop is not visible */
+       silhouette, so the drop is not visible and the GPU stays free for
+       page scrolling and the CSS atmosphere layers */
     var interval = lowPowerClass ? 50 : (sharp ? 30 : 42);
     if (now - lastDraw < interval) return;
     var dt = Math.min(0.06, Math.max(0.001, (now - lastNow) / 1000));
     lastNow = now; lastDraw = now;
     elapsed += dt;
+    var t0 = performance.now();
     update(elapsed, dt);
     renderer.render(scene, camera);
+    noteFrameCost(performance.now() - t0, interval);
   }
   function renderOnce(t) {
     if (!renderer || !scene) return;
@@ -1882,7 +1997,7 @@
   function updateCamera(t, dt) {
     cam.mx += (cam.mxT - cam.mx) * Math.min(1, dt * 2.6);
     cam.my += (cam.myT - cam.my) * Math.min(1, dt * 2.6);
-    cam.tScroll = maxScroll > 8 ? clamp((window.scrollY || 0) / maxScroll, 0, 1) : 0;
+    cam.tScroll = scrollTarget;
     cam.scroll += (cam.tScroll - cam.scroll) * Math.min(1, dt === 0 ? 1 : dt * 2.2);
 
     var mob = mobView;
@@ -1921,10 +2036,14 @@
       kite.rotation.z = 0.16 + Math.sin(t * 0.52) * 0.13;
       kite.rotation.y = 0.35 + Math.sin(t * 0.33) * 0.24;
       if (kiteTether) {
+        /* the anchor vertex is written once at build time; the upper end is
+           re-uploaded only when it actually moved (static / paused frames) */
         var a = kiteTether.geometry.attributes.position;
-        a.setXYZ(0, -10.06, 3.12, 0.98);
-        a.setXYZ(1, kite.position.x, kite.position.y - 0.4, kite.position.z);
-        a.needsUpdate = true;
+        var ax = kite.position.x, ay = kite.position.y - 0.4, az = kite.position.z;
+        if (a.getX(1) !== ax || a.getY(1) !== ay || a.getZ(1) !== az) {
+          a.setXYZ(1, ax, ay, az);
+          a.needsUpdate = true;
+        }
       }
     }
     if (gateHalo) gateHalo.rotation.z = t * 0.006;
