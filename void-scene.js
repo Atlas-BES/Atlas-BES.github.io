@@ -101,6 +101,12 @@
   var staticTime = 0.9;
   var quality = 'soft';
   var sharp = false, roomOff = false, userPaused = false;
+  var ctxLost = false;
+  /* viewport gating: the canvas is fixed behind the page and the content
+     below the hero is opaque, so the loop rests whenever #hero is away.
+     Pages without a #hero stay always-in-view (chess.html, demo). */
+  var HERO_MARGIN = 0.22;
+  var heroInView = true;
   var readySettled = false, resolveReady = null;
   var ready = new Promise(function (res) { resolveReady = res; });
 
@@ -109,6 +115,8 @@
   var gateGroup = null, gateHalo = null, eyeGroup = null, eyeLook = null;
   var poolMat = null;
   var ashSystems = [];
+  /* particle drift integrates on alternating frames with carried dt */
+  var partFlip = false, partCarry = 0;
 
   /* crowd */
   var FIG = null;
@@ -1310,7 +1318,9 @@
     registerMat(shadowMat, MAT_DEFS.shadow);
 
     var low = lowPowerClass;
-    var walkerN = low ? 44 : 64;
+    /* fog swallows the far bridge, so a slightly shorter line still reads
+       as endless while cutting instanced work by ~25% */
+    var walkerN = low ? 40 : 48;
     var standers = [
       /* x, z, type, height, lean */
       [-2.0, 4.65, 'adult', 1.74, 0.05],
@@ -1376,7 +1386,7 @@
 
     FIG = {
       all: all, bodyMeshes: bodyMeshes, bodyList: bodyList, legMesh: legMesh, armMesh: armMesh, shadowMesh: shadowMesh,
-      speed: 1.22, sample: { x: 0, y: 0, z: 0, nx: 0, nz: 0 }
+      speed: 1.22, sample: { x: 0, y: 0, z: 0, nx: 0, nz: 0 }, dirty: true
     };
     ZERO_M = new THREE.Matrix4().makeScale(0, 0, 0);
     tmpLocal = new THREE.Matrix4();
@@ -1404,7 +1414,14 @@
     if (!FIG) return;
     var all = FIG.all, bodyMeshes = FIG.bodyMeshes, legMesh = FIG.legMesh, armMesh = FIG.armMesh, shadowMesh = FIG.shadowMesh;
     if (!rootMat) rootMat = new THREE.Matrix4();
-    var camX = camera.position.x, camZ = camera.position.z;
+    var camX = camera.position.x, camY = camera.position.y, camZ = camera.position.z;
+    /* Frustum test against the camera's world matrix, refreshed here so it
+       matches the frame about to be drawn. The margins absorb figure size
+       and the camera roll, so nothing on-screen is ever culled. */
+    camera.updateMatrixWorld();
+    var ce = camera.matrixWorld.elements;
+    var tanV = Math.tan(camera.fov * PI / 360), tanH = tanV * camera.aspect;
+    FIG.dirty = false;
     var sm = FIG.sample;
     for (var i = 0; i < all.length; i++) {
       var f = all[i];
@@ -1442,16 +1459,38 @@
         /* fade in out of the far fog, dissolve into the gate mouth */
         sc = smooth(0, 2.8, f.s) * smooth(0, 2.1, S_TOTAL - f.s);
       }
-      var bodyMesh = bodyMeshes[f.type];
-      if (sc <= 0.004) {
-        bodyMesh.setMatrixAt(f.slot, ZERO_M);
-        legMesh.setMatrixAt(f.idx * 2, ZERO_M);
-        legMesh.setMatrixAt(f.idx * 2 + 1, ZERO_M);
-        armMesh.setMatrixAt(f.idx * 2, ZERO_M);
-        armMesh.setMatrixAt(f.idx * 2 + 1, ZERO_M);
-        shadowMesh.setMatrixAt(f.idx, ZERO_M);
+      /* Fully dissolved, or behind / outside the view frustum: nothing is
+         drawn, so the per-figure matrix math is skipped. An instance keeps
+         its last matrix, hence the zeros are written once on the way out. */
+      var hidden = sc <= 0.004;
+      if (!hidden) {
+        var ddx = px - camX, ddy = py - camY, ddz = pz - camZ;
+        var depth = -(ddx * ce[8] + ddy * ce[9] + ddz * ce[10]);
+        if (depth < 0.6) {
+          hidden = true;
+        } else {
+          var viewX = ddx * ce[0] + ddy * ce[1] + ddz * ce[2];
+          var viewY = ddx * ce[4] + ddy * ce[5] + ddz * ce[6];
+          var hLim = depth * tanH + 2.2, vLim = depth * tanV + 2.2;
+          if (viewX > hLim || -viewX > hLim || viewY > vLim || -viewY > vLim) hidden = true;
+        }
+      }
+      if (hidden) {
+        if (!f.hidden) {
+          f.hidden = true;
+          FIG.dirty = true;
+          bodyMeshes[f.type].setMatrixAt(f.slot, ZERO_M);
+          legMesh.setMatrixAt(f.idx * 2, ZERO_M);
+          legMesh.setMatrixAt(f.idx * 2 + 1, ZERO_M);
+          armMesh.setMatrixAt(f.idx * 2, ZERO_M);
+          armMesh.setMatrixAt(f.idx * 2 + 1, ZERO_M);
+          shadowMesh.setMatrixAt(f.idx, ZERO_M);
+        }
         continue;
       }
+      f.hidden = false;
+      FIG.dirty = true;
+      var bodyMesh = bodyMeshes[f.type];
       var H = f.H * sc;
       var yaw = Math.atan2(camX - px, camZ - pz);
       var cy = Math.cos(yaw), sy = Math.sin(yaw);
@@ -1593,10 +1632,40 @@
     document.body.classList.add('has-room');
     settleReady({ webgl: true });
 
-    if (!reduced && quality !== 'off' && !document.hidden && !userPaused) startLoop();
+    if (shouldRun()) startLoop();
+  }
+
+  /* Pause the loop while #hero is scrolled away: #roomCanvas is fixed
+     behind the whole page and everything below the hero is opaque, so the
+     frames in between are never seen. A 22% root margin keeps the scene
+     warm around the hero edge. No #hero (chess.html, void-demo.html) keeps
+     the original always-running behaviour. */
+  function bindHeroObserver() {
+    var heroEl = document.getElementById('hero');
+    if (!heroEl || !('IntersectionObserver' in window)) { heroInView = true; return; }
+    /* first read is synchronous so a restored mid-page scroll does not
+       start a loop the observer would immediately stop */
+    var r = heroEl.getBoundingClientRect();
+    var vh = window.innerHeight || 0;
+    var pad = vh * HERO_MARGIN;
+    heroInView = r.bottom > -pad && r.top < vh + pad;
+    var pct = (HERO_MARGIN * 100) + '%';
+    try {
+      new IntersectionObserver(function (entries) {
+        var last = entries[entries.length - 1];
+        var vis = !!(last && last.isIntersecting);
+        if (vis === heroInView) return;
+        heroInView = vis;
+        syncLoop();
+      }, { rootMargin: pct + ' 0px ' + pct + ' 0px', threshold: 0 }).observe(heroEl);
+    } catch (e) {
+      /* never let the observer take the scene down with it */
+      heroInView = true;
+    }
   }
 
   function bindEvents() {
+    bindHeroObserver();
     var tgl = document.getElementById('roomToggle');
     if (tgl && !tgl.__atlasVoidBound) {
       tgl.__atlasVoidBound = true;
@@ -1611,7 +1680,7 @@
     }
     window.addEventListener('pagehide', function () { stopLoop(); });
     window.addEventListener('pageshow', function (e) {
-      if (e.persisted && !reduced && quality !== 'off' && !userPaused && !document.hidden) startLoop();
+      if (e.persisted) syncLoop();
     });
     /* app.js, chess.js and void-demo.html all dispatch 'atlas-theme' when the
        theme flips; a second data-theme observer only re-ran applyTheme */
@@ -1620,23 +1689,21 @@
       applyTheme(t);
     });
 
-    document.addEventListener('visibilitychange', function () {
-      if (document.hidden) { stopLoop(); }
-      else if (!reduced && quality !== 'off' && !userPaused) { startLoop(); }
-    });
+    document.addEventListener('visibilitychange', syncLoop);
     onMedia(mqReduce, function () {
       reduced = !!(mqReduce && mqReduce.matches);
       if (reduced) { stopLoop(); renderOnce(staticTime); }
-      else if (quality !== 'off' && !userPaused && !document.hidden) { startLoop(); }
+      else syncLoop();
     });
     window.addEventListener('pointermove', function (e) {
       cam.mxT = clamp((e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2, -1, 1);
       cam.myT = clamp((e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2, -1, 1);
     }, { passive: true });
     window.addEventListener('pointerleave', function () { cam.mxT = 0; cam.myT = 0; }, { passive: true });
-    canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); stopLoop(); }, false);
+    canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); ctxLost = true; stopLoop(); }, false);
     canvas.addEventListener('webglcontextrestored', function () {
-      if (!reduced && quality !== 'off' && !userPaused && !document.hidden) startLoop();
+      ctxLost = false;
+      syncLoop();
     }, false);
   }
 
@@ -1735,7 +1802,7 @@
       resizeRenderer(false);
       if (roomOff) { stopLoop(); renderOnce(staticTime); }
       else if (reduced) { renderOnce(staticTime); }
-      else if (!userPaused && !document.hidden) { startLoop(); }
+      else syncLoop();
     }
   }
   function cycleRoom() {
@@ -1750,7 +1817,7 @@
   }
   function resume() {
     userPaused = false;
-    if (!booted || roomOff || reduced || document.hidden) return;
+    if (!booted || roomOff || !shouldRun()) return;
     startLoop();
   }
   function setQuality(q) {
@@ -1770,6 +1837,16 @@
   window.AtlasVoid = api;
 
   /* ── animation loop ───────────────────────────────────────────── */
+  /* single gate for every start/stop decision: reduced motion, FOG · OFF,
+     hidden tab, public pause(), lost GL context and #hero out of view */
+  function shouldRun() {
+    return !!renderer && !reduced && quality !== 'off' && !document.hidden &&
+      !userPaused && heroInView && !ctxLost;
+  }
+  function syncLoop() {
+    if (shouldRun()) startLoop();
+    else stopLoop();
+  }
   function startLoop() {
     if (active || !renderer) return;
     active = true;
@@ -1784,9 +1861,11 @@
   function frame(now) {
     rafId = 0;
     if (!active) return;
+    if (!shouldRun()) { stopLoop(); return; }
     rafId = requestAnimationFrame(frame);
-    if (document.hidden) return;
-    var interval = lowPowerClass ? 50 : 30;
+    /* soft tier is deliberately below 30fps: the scene is a fogged
+       silhouette at sub-native res, so the drop is not visible */
+    var interval = lowPowerClass ? 50 : (sharp ? 30 : 42);
     if (now - lastDraw < interval) return;
     var dt = Math.min(0.06, Math.max(0.001, (now - lastNow) / 1000));
     lastNow = now; lastDraw = now;
@@ -1869,6 +1948,18 @@
   }
 
   function updateParticles(t, dt) {
+    /* Dust and embers drift on alternate frames, integrating the carried dt
+       so their speed is unchanged; the sine-driven crimson embers are slow
+       enough that every other frame is invisible. Static frames (dt === 0,
+       reduced motion / paused) always take the full path. */
+    var step = 0;
+    if (dt > 0) {
+      partCarry += dt;
+      partFlip = !partFlip;
+      if (!partFlip) return;
+      step = partCarry;
+      partCarry = 0;
+    }
     for (var s = 0; s < ashSystems.length; s++) {
       var sys = ashSystems[s];
       if (sys.crimson) {
@@ -1883,12 +1974,12 @@
         continue;
       }
       var pos = sys.pos, vel = sys.vel, box = sys.box, n = sys.count;
-      if (dt > 0) {
+      if (step > 0) {
         for (var i = 0; i < n; i++) {
           var ix = i * 3;
-          pos[ix] += vel[ix] * dt;
-          pos[ix + 1] += vel[ix + 1] * dt;
-          pos[ix + 2] += vel[ix + 2] * dt;
+          pos[ix] += vel[ix] * step;
+          pos[ix + 1] += vel[ix + 1] * step;
+          pos[ix + 2] += vel[ix + 2] * step;
           if (pos[ix + 1] > box[3]) { pos[ix + 1] = box[2]; }
           if (pos[ix] > box[1]) pos[ix] = box[0]; else if (pos[ix] < box[0]) pos[ix] = box[1];
           if (pos[ix + 2] > box[5]) pos[ix + 2] = box[4]; else if (pos[ix + 2] < box[4]) pos[ix + 2] = box[5];
@@ -1910,7 +2001,7 @@
     }
     if (skyMat) skyMat.uniforms.uTime.value = t;
     if (seaMat) seaMat.uniforms.uTime.value = t;
-    if (FIG) {
+    if (FIG && FIG.dirty) {
       for (var k = 0; k < FIG.bodyList.length; k++) FIG.bodyList[k].instanceMatrix.needsUpdate = true;
       FIG.legMesh.instanceMatrix.needsUpdate = true;
       FIG.armMesh.instanceMatrix.needsUpdate = true;

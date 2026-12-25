@@ -34,9 +34,13 @@
     return null;
   }
 
-  /* Inject birds.css when the page only loaded birds.js. */
+  /* Inject birds.css when the page only loaded birds.js. Production pages
+     bundle birds.css into site.min.css / chess.min.css, so an existing
+     bundle counts as loaded too: injecting birds.css there would double the
+     rules and add a style recalc plus a redundant request. */
   function ensureCss() {
-    if (doc.querySelector('link[data-atlas-birds-css], link[href*="birds.css"]')) return;
+    if (doc.querySelector('link[data-atlas-birds-css], link[href*="birds.css"], ' +
+      'link[href*="site.min.css"], link[href*="chess.min.css"]')) return;
     var src = '';
     try {
       if (doc.currentScript && doc.currentScript.src) src = doc.currentScript.src;
@@ -56,9 +60,13 @@
 
   var reducedQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   function reduced() { return !!(reducedQuery && reducedQuery.matches); }
-  function lowPower() {
-    return root.classList.contains('low-power') ||
-      !!(navigator.connection && navigator.connection.saveData);
+  /* lowPower() is read from the frame loop and every spawn, so the answer
+     is cached on `state` and refreshed on init / resize / visibility /
+     connection change instead of reading classList + saveData each time. */
+  function lowPower() { return state.lowPower; }
+  function refreshLowPower() {
+    var conn = navigator.connection;
+    state.lowPower = root.classList.contains('low-power') || !!(conn && conn.saveData);
   }
 
   /* ── state ────────────────────────────────────────────────────── */
@@ -72,7 +80,8 @@
     pointer: { x: -9999, y: -9999, active: false },
     pointerSmooth: { x: 0, y: 0 },
     scroll: { y: 0, ref: 0, dirty: false },
-    rectsDirty: true, rectSyncAt: 0, sortDirty: true,
+    rectsDirty: true, sortDirty: true,
+    lowPower: false,
     sparrowAt: 0,
     palette: { dark: false, ink: '#0a0a0a', bone: '#efefef', rim: 'rgba(255,255,255,.55)', rimAlpha: .28 },
     raf: 0,
@@ -84,6 +93,8 @@
   };
 
   var perches = [];
+  var perchObserver = null;
+  var rectSyncTimer = 0;
   var soundOn = false;
   var audioCtx = null;
   var musicNodes = [];
@@ -161,6 +172,15 @@
     g.restore();
   }
 
+  /* Read-only wing option objects, hoisted out of the render loop so a
+     frame does not allocate one per wing per bird. */
+  var WING_FAR = { rim: false };
+  var WING_NEAR = { rim: true, patch: false };
+  var WING_NEAR_PATCH = { rim: true, patch: true };
+  var OWL_WING_FAR = { owl: true, baseAngle: 0.78, amp: 0.62, squash: 0.18, rim: false };
+  var OWL_WING_NEAR = { owl: true, baseAngle: 0.78, amp: 0.62, squash: 0.18, rim: true };
+  var SPARROW_WING = { baseAngle: 0.55, amp: 1.25, squash: 0.30, rim: false };
+
   function drawWing(g, phase, L, alpha, size, pal, opts) {
     opts = opts || {};
     var lift = Math.sin(phase);
@@ -202,7 +222,7 @@
     var tailK = b.longTail ? 1.45 : 1;
 
     /* far wing — behind everything, offset phase */
-    drawWing(g, phase + 2.2, 0.90, 0.55, size, pal, { rim: false });
+    drawWing(g, phase + 2.2, 0.90, 0.55, size, pal, WING_FAR);
 
     g.save();
     g.translate(0, bodyBob);
@@ -268,7 +288,7 @@
     g.restore();
 
     /* near wing */
-    drawWing(g, phase, 1.0, 0.96, size, pal, { rim: true, patch: !!b.longTail });
+    drawWing(g, phase, 1.0, 0.96, size, pal, b.longTail ? WING_NEAR_PATCH : WING_NEAR);
   }
 
   function drawOwlLocal(g, b, t, pal, size) {
@@ -276,7 +296,7 @@
     var bodyBob = Math.sin(phase + 0.9) * 0.035;
 
     /* far wing — broad, slow, silent */
-    drawWing(g, phase + 1.9, 0.98, 0.52, size, pal, { owl: true, baseAngle: 0.78, amp: 0.62, squash: 0.18, rim: false });
+    drawWing(g, phase + 1.9, 0.98, 0.52, size, pal, OWL_WING_FAR);
 
     g.save();
     g.translate(0, bodyBob);
@@ -336,14 +356,14 @@
     g.restore();
 
     /* near wing */
-    drawWing(g, phase, 1.12, 0.96, size, pal, { owl: true, baseAngle: 0.78, amp: 0.62, squash: 0.18, rim: true });
+    drawWing(g, phase, 1.12, 0.96, size, pal, OWL_WING_NEAR);
   }
 
   function drawSparrowLocal(g, b, pal, size) {
     var phase = b.flapPhase;
     var bob = Math.sin(phase + 0.4) * 0.05;
 
-    drawWing(g, phase + 2.0, 0.82, 0.55, size, pal, { baseAngle: 0.55, amp: 1.25, squash: 0.30, rim: false });
+    drawWing(g, phase + 2.0, 0.82, 0.55, size, pal, SPARROW_WING);
 
     g.save();
     g.translate(0, bob);
@@ -374,7 +394,7 @@
 
     g.restore();
 
-    drawWing(g, phase, 0.88, 0.96, size, pal, { baseAngle: 0.55, amp: 1.25, squash: 0.30, rim: false });
+    drawWing(g, phase, 0.88, 0.96, size, pal, SPARROW_WING);
   }
 
   function drawFeather(g, f, x, y, t) {
@@ -753,13 +773,9 @@
       }
     }
 
-    /* perch rects only matter while the pointer steers owl heads, and
-       re-reading every rect on every scrolled frame forces a layout */
-    if (state.rectsDirty && state.pointer.active && now - state.rectSyncAt > 120) {
-      state.rectSyncAt = now;
-      refreshPerchRects();
-      state.rectsDirty = false;
-    }
+    /* Perch rects are cached from scroll / resize / pointer handlers (see
+       scheduleRectSync) so no getBoundingClientRect runs inside this loop:
+       reading layout here would force a style recalc on every frame. */
     updateHeads();
   }
 
@@ -826,7 +842,7 @@
   function frame(now) {
     state.raf = 0;
     if (!state.running || document.hidden) return;
-    var fps = lowPower() ? 18 : (state.w < 760 ? 24 : 30);
+    var fps = lowPower() ? 15 : (state.w < 760 ? 20 : 24);
     var interval = 1000 / fps;
     if (now - state.lastFrame < interval - 1) {
       state.raf = requestAnimationFrame(frame);
@@ -869,8 +885,9 @@
   function resize() {
     var w = Math.max(1, window.innerWidth || doc.documentElement.clientWidth || 1);
     var h = Math.max(1, window.innerHeight || doc.documentElement.clientHeight || 1);
+    refreshLowPower();
     var low = lowPower();
-    var dpr = Math.min(window.devicePixelRatio || 1, low ? 0.75 : 1.25);
+    var dpr = Math.min(window.devicePixelRatio || 1, low ? 0.75 : 1);
     state.w = w;
     state.h = h;
     state.dpr = dpr;
@@ -879,7 +896,7 @@
       state.canvas.width = Math.round(w * dpr);
       state.canvas.height = Math.round(h * dpr);
     }
-    state.rectsDirty = true;
+    scheduleRectSync();
     state.scroll.dirty = true;
   }
 
@@ -1069,11 +1086,21 @@
     refreshPerchList();
   }
 
+  /* Perch elements are pruned when they leave the DOM (dynamic cards and
+     sections are re-rendered), so `perches` cannot grow without bound and
+     AtlasBirds.perches keeps reporting the number of live perches. */
   function refreshPerchList() {
+    for (var i = perches.length - 1; i >= 0; i--) {
+      var gone = perches[i];
+      if (gone.el.isConnected) continue;
+      delete gone.el.dataset.birdReg;
+      if (perchObserver) { try { perchObserver.unobserve(gone.el); } catch (e) {} }
+      perches.splice(i, 1);
+    }
     var nodes = doc.querySelectorAll('.bird-perch');
-    for (var i = 0; i < nodes.length; i++) {
-      var el = nodes[i];
-      if (el.dataset.birdReg === '1') continue;
+    for (var j = 0; j < nodes.length; j++) {
+      var el = nodes[j];
+      if (!el.isConnected || el.dataset.birdReg === '1') continue;
       el.dataset.birdReg = '1';
       var perch = {
         el: el,
@@ -1084,21 +1111,69 @@
         timer: 0
       };
       perches.push(perch);
+      watchPerchVisibility(el);
     }
-    state.rectsDirty = true;
+    scheduleRectSync();
+  }
+
+  /* Offscreen perches are flagged so birds.css can pause their looping SVG
+     animations; only what is on screen (plus a 120px margin) animates. */
+  function watchPerchVisibility(el) {
+    if (doc.hidden) el.classList.add('is-paused');
+    if (!perchObserver) {
+      if (!('IntersectionObserver' in window)) return;
+      try {
+        perchObserver = new IntersectionObserver(function (entries) {
+          for (var i = 0; i < entries.length; i++) {
+            var e = entries[i];
+            if (e.isIntersecting) e.target.classList.remove('is-offscreen');
+            else e.target.classList.add('is-offscreen');
+          }
+        }, { rootMargin: '120px' });
+      } catch (err) { perchObserver = null; return; }
+    }
+    try { perchObserver.observe(el); } catch (err) {}
+  }
+
+  /* Pause ornament animation while the tab is hidden (the canvas loop
+     already stops there). */
+  function setPerchesPaused(paused) {
+    for (var i = 0; i < perches.length; i++) {
+      var el = perches[i].el;
+      if (el.isConnected) el.classList.toggle('is-paused', !!paused);
+    }
   }
 
   function refreshPerchRects() {
     for (var i = 0; i < perches.length; i++) {
       var p = perches[i];
+      if (!p.el.isConnected) continue;
       p.rect = p.el.getBoundingClientRect();
     }
+  }
+
+  function syncPerchRects() {
+    if (!state.rectsDirty) return;
+    state.rectsDirty = false;
+    refreshPerchRects();
+  }
+
+  /* Coalesce bursts of scroll / resize events into a single measurement,
+     always outside the animation frame. */
+  function scheduleRectSync() {
+    state.rectsDirty = true;
+    if (rectSyncTimer) return;
+    rectSyncTimer = setTimeout(function () {
+      rectSyncTimer = 0;
+      syncPerchRects();
+    }, 120);
   }
 
   function resetHeads() {
     if (!state.headsMoved) return;
     for (var i = 0; i < perches.length; i++) {
       var p = perches[i];
+      if (!p.el.isConnected) continue;
       if ((p.type === 'hero-owl' || p.type === 'section-owl') && p.head && !p.el.classList.contains('is-reacting')) {
         p.head.style.transform = '';
         p.lastHead = '';
@@ -1112,6 +1187,8 @@
     var px = state.pointer.x, py = state.pointer.y;
     for (var i = 0; i < perches.length; i++) {
       var p = perches[i];
+      if (!p.el.isConnected) continue;
+      if (p.el.classList.contains('is-offscreen')) continue;
       if (p.type !== 'hero-owl' && p.type !== 'section-owl') continue;
       var r = p.rect;
       if (!r || r.width < 2) continue;
@@ -1132,13 +1209,16 @@
   }
 
   function hitTestPerch(x, y) {
+    /* click-time measurement: hit testing must see the layout as it is now */
+    refreshPerchRects();
+    state.rectsDirty = false;
     for (var i = perches.length - 1; i >= 0; i--) {
       var p = perches[i];
-      var r = p.el.getBoundingClientRect();
-      if (!r.width || !r.height) continue;
+      if (!p.el.isConnected) continue;
+      var r = p.rect;
+      if (!r || !r.width || !r.height) continue;
       var pad = 5;
       if (x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad + 4) {
-        p.rect = r;
         return p;
       }
     }
@@ -1309,6 +1389,9 @@
   function bindEvents() {
     window.addEventListener('pointermove', function (e) {
       if (e.pointerType === 'touch') return;
+      /* owl heads steer from cached rects, so take a fresh measurement when
+         the pointer first becomes active */
+      if (!state.pointer.active) scheduleRectSync();
       state.pointer.x = e.clientX;
       state.pointer.y = e.clientY;
       state.pointer.active = true;
@@ -1334,7 +1417,7 @@
     window.addEventListener('scroll', function () {
       state.scroll.y = window.scrollY || window.pageYOffset || 0;
       state.scroll.dirty = true;
-      state.rectsDirty = true;
+      scheduleRectSync();
     }, { passive: true });
 
     var resizeTimer = 0;
@@ -1354,9 +1437,17 @@
     }, { passive: true });
 
     document.addEventListener('visibilitychange', function () {
+      refreshLowPower();
+      setPerchesPaused(document.hidden);
       if (document.hidden) stopLoop();
       else { state.lastFrame = 0; if (!reduced()) startLoop(); }
     });
+
+    /* low-power can also flip at runtime (class toggle or data-saver switch) */
+    var conn = navigator.connection;
+    if (conn && conn.addEventListener) {
+      try { conn.addEventListener('change', refreshLowPower); } catch (e) {}
+    }
 
     onMedia(reducedQuery, applyMotionMode);
 
@@ -1411,6 +1502,9 @@
         pending = setTimeout(function () { pending = 0; enhance(); }, 140);
       });
       mo.observe(doc.body, { childList: true, subtree: true });
+      try {
+        new MutationObserver(refreshLowPower).observe(root, { attributes: true, attributeFilter: ['class'] });
+      } catch (e) {}
     }
   }
 
@@ -1421,6 +1515,7 @@
     if (!doc.body) return;
 
     state.legacyCrow = !!doc.getElementById('crowCanvas');
+    refreshLowPower();
     state.palette = readPalette();
 
     var canvas = doc.getElementById('birdCanvas');
@@ -1457,7 +1552,7 @@
   window.AtlasBirds = {
     burst: function (x, y) { burst(x, y, 'api'); },
     toggleSound: function (on) { setSound(on === undefined ? !soundOn : on); },
-    refresh: function () { enhance(); state.rectsDirty = true; },
+    refresh: function () { enhance(); scheduleRectSync(); },
     get perches() { return perches.length; }
   };
 

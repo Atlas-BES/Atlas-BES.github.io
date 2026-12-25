@@ -14,8 +14,8 @@
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url('tentacle-void.woff') format('woff'),
-       url('tentacle-void.ttf') format('truetype');
+  src: url('tentacle-void.woff2') format('woff2'),
+       url('tentacle-void.woff') format('woff');
 }
 
 @font-face {
@@ -23,8 +23,8 @@
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url('tentacle-sigil.woff') format('woff'),
-       url('tentacle-sigil.ttf') format('truetype');
+  src: url('tentacle-sigil.woff2') format('woff2'),
+       url('tentacle-sigil.woff') format('woff');
 }
 
 /* ── Contract ──────────────────────────────────────────────────────

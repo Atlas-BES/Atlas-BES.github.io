@@ -263,9 +263,19 @@ html[data-theme="dark"] .void-demo .demo-controls button {
 html[data-theme="dark"] .void-demo .demo-hint { color: var(--void-bone-dim, #a3b4cc); }
 
 /* ── Low power / reduced motion / print ────────────────────────── */
-html.low-power .void-fog { animation: none; opacity: .9; will-change: auto; }
-html.low-power .void-grain { display: none; }
-html.low-power .void-weave { opacity: .4; }
+/* The three blend-mode atmosphere layers are the only full-screen
+   compositing work on top of the canvas, so low power paints them
+   plainly: the fog wash keeps its tint at normal blend and lower
+   opacity, the cloth weave and film grain are not painted at all. */
+html.low-power .void-fog {
+  animation: none;
+  opacity: .62;
+  will-change: auto;
+  mix-blend-mode: normal;
+}
+html.low-power .void-grain { display: none; background-image: none; }
+html.low-power .void-weave { display: none; }
+html.low-power .void-atmos { transition: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .void-fog { animation: none !important; will-change: auto; }

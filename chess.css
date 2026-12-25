@@ -589,6 +589,24 @@ html[data-theme="dark"] .ch-tab[aria-selected="true"] { color: #0a1220; }
   .ch-caps { gap: 6px; }
 }
 
+/* ── Blur / animation cost on small or weak devices ─────────────── */
+@media (max-width: 900px) {
+  .ch-panel, .ch-clockbar, .ch-caps, .ch-status {
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+}
+html.low-power .ch-panel,
+html.low-power .ch-clockbar,
+html.low-power .ch-caps,
+html.low-power .ch-status,
+html.low-power .ch-top,
+html.low-power .ch-promo {
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+html.low-power .ch-brand-mark,
+html.low-power .ch-clock.is-low,
+html.low-power .ch-tarot.show { animation: none !important; }
+
 /* ── Reduced motion ─────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   .ch-body *, .ch-body *::before, .ch-body *::after {

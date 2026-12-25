@@ -616,6 +616,18 @@ html[data-theme="dark"].dopa-effects :is(input, textarea, select, [contenteditab
 
 /* ── Reduced motion / low power ──────────────────────────────── */
 html.low-power .dopa-glare::after { animation: none; }
+/* low power: drop full-viewport blur/blend compositing and looping motion;
+   effects.js already skips fog wipe, scan pulse, spotlight, tilt and magnets */
+html.low-power .dopa-fog-wipe {
+  display: none;
+  filter: none;
+}
+html.low-power .dopa-hero-spot {
+  display: none;
+  mix-blend-mode: normal;
+}
+html.low-power .dopa-hero-scan { display: none; }
+html.low-power .dopa-marquee-track { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   html.dopa-effects.js .reveal,
   html.reveal-armed .reveal { opacity: 1 !important; transform: none !important; }

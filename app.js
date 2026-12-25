@@ -28,6 +28,29 @@ function on(el, type, handler, opts) {
 }
 
 /* ────────────────────────────────────────────────────────────────
+   0. On-demand art — the Sequence motifs and Tarot engravings ship
+   as their own bundle and are only fetched once a feature needs them.
+   ──────────────────────────────────────────────────────────────── */
+const ART_SRC = 'assets/art.min.js?v=7';
+let artPromise = null;
+
+function ensureArt() {
+  if (artPromise) return artPromise;
+  artPromise = new Promise((resolve) => {
+    /* an older single bundle already carried the art inline */
+    if (window.PHASE_MOTIFS && window.TAROT_ART) { resolve(); return; }
+    const s = document.createElement('script');
+    s.src = ART_SRC;
+    s.async = true;
+    /* a missing bundle must never break the page — the features degrade */
+    s.onload = () => resolve();
+    s.onerror = () => resolve();
+    document.head.appendChild(s);
+  });
+  return artPromise;
+}
+
+/* ────────────────────────────────────────────────────────────────
    1. Theme — stored under the same key as the previous edition
    ──────────────────────────────────────────────────────────────── */
 const THEME_KEY = 'atlas-theme-v1';
@@ -220,6 +243,8 @@ function initScrollChrome() {
 let revealObserver = null;
 
 function initReveal() {
+  /* tells effects.js not to arm a second reveal observer */
+  window.__atlasReveal = true;
   const els = $$('.reveal');
   if (!els.length) return;
 
@@ -313,7 +338,7 @@ function initOrbit() {
   let raf = 0;
   let offset = 0;          /* percent of the loop */
   const speed = 1.7;       /* percent per second */
-  const minDt = 1 / 20;    /* startOffset re-lays out SVG text: 20fps is plenty */
+  const minDt = 1 / 8;     /* startOffset re-lays out SVG text: 8fps is plenty */
   let last = 0;
 
   function tick(now) {
@@ -358,6 +383,19 @@ function initOrbit() {
     });
   }
   sync();
+}
+
+/* ────────────────────────────────────────────────────────────────
+   6b. Hero offscreen — a single root class lets the stylesheet pause
+   the hero's animations while the cover is out of view.
+   ──────────────────────────────────────────────────────────────── */
+function initHeroOff() {
+  const hero = document.getElementById('hero');
+  if (!hero || !('IntersectionObserver' in window)) return;
+  const root = document.documentElement;
+  new IntersectionObserver((entries) => {
+    root.classList.toggle('hero-off', !entries[0].isIntersecting);
+  }, { rootMargin: '80px' }).observe(hero);
 }
 
 /* ────────────────────────────────────────────────────────────────
@@ -508,16 +546,32 @@ function initMaggots() {
     renderMaggots(svg, runs.length ? runs : MAGGOT_RUNS);
   }
 
-  build();
-  // Re-measure once the display font has actually landed and on resize.
-  if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(() => build()).catch(() => {});
+  // Measure once the display font has landed: while it is still loading the
+  // glyph boxes would be wrong, so wait for fonts.ready instead of building twice.
+  if (document.fonts && document.fonts.status === 'loading' && document.fonts.ready) {
+    document.fonts.ready.then(() => safe('maggots', build), () => safe('maggots', build));
+  } else {
+    build();
   }
   let rt = null;
   window.addEventListener('resize', () => {
     clearTimeout(rt);
-    rt = setTimeout(() => { if (!reducedMotion.matches) build(); }, 180);
+    rt = setTimeout(() => { if (!reducedMotion.matches) build(); }, 400);
   });
+
+  // SMIL keeps ticking even offscreen — pause the crawl when the hero leaves.
+  if (typeof svg.pauseAnimations === 'function' && 'IntersectionObserver' in window) {
+    let heroVisible = true;
+    new IntersectionObserver((entries) => {
+      heroVisible = entries[0].isIntersecting;
+      if (heroVisible) svg.unpauseAnimations();
+      else svg.pauseAnimations();
+    }, { rootMargin: '120px' }).observe(stage);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) svg.pauseAnimations();
+      else if (heroVisible) svg.unpauseAnimations();
+    });
+  }
 }
 
 /* ────────────────────────────────────────────────────────────────
@@ -670,7 +724,12 @@ function initSequence() {
       `<div class="leaf-face leaf-front" style="--mad:${madnessOf(frontIdx).toFixed(3)}">${faceHTML(front, frontIdx)}</div>` +
       `<div class="leaf-face leaf-back" style="--mad:${back ? madnessOf(backIdx).toFixed(3) : 1}">${back ? faceHTML(back, backIdx) : colophonHTML(1)}</div>`;
     leavesEl.appendChild(li);
-    leaves.push(li);
+    leaves.push({
+      el: li,
+      front: $('.seq-item', $('.leaf-front', li)),
+      back: $('.seq-item', $('.leaf-back', li)),
+      turned: false,
+    });
   }
 
   // Swap the flat list for the book, keeping the controls that follow it.
@@ -689,27 +748,32 @@ function initSequence() {
   let inView = true;
   let resetting = false;
 
+  /* Only the two pages facing the reader are interactive; each page keeps
+     its last state so a turn touches just the buttons that changed. */
+  function setPageActive(leaf, key, btn, on_) {
+    if (!btn || leaf[key] === on_) return;
+    leaf[key] = on_;
+    btn.tabIndex = on_ ? 0 : -1;
+    btn.classList.toggle('is-active', on_);
+    btn.setAttribute('aria-expanded', on_ ? 'true' : 'false');
+    if (on_) btn.setAttribute('aria-current', 'true');
+    else btn.removeAttribute('aria-current');
+  }
+
   function render() {
     leaves.forEach((leaf, k) => {
       const turned = k < t;
-      leaf.classList.toggle('is-turned', turned);
-      const frontBtn = $('.seq-item', $('.leaf-front', leaf));
-      const backBtn = $('.seq-item', $('.leaf-back', leaf));
-      const visible = [
-        [frontBtn, k === t],          // open right-hand page
-        [backBtn, turned && k === t - 1], // open left-hand page
-      ];
-      visible.forEach(([btn, on_]) => {
-        btn.tabIndex = on_ ? 0 : -1;
-        btn.classList.toggle('is-active', on_);
-        btn.setAttribute('aria-expanded', on_ ? 'true' : 'false');
-        if (on_) btn.setAttribute('aria-current', 'true');
-        else btn.removeAttribute('aria-current');
-      });
+      if (leaf.turned !== turned) {
+        leaf.turned = turned;
+        leaf.el.classList.toggle('is-turned', turned);
+      }
+      setPageActive(leaf, 'frontOn', leaf.front, k === t);          // open right-hand page
+      setPageActive(leaf, 'backOn', leaf.back, turned && k === t - 1); // open left-hand page
     });
     if (count) {
       const label = t >= leafCount ? 'FINIS' : rungs[Math.min(t * 2, total - 1)].num;
-      count.textContent = `${label} / ${lastNum}`;
+      const text = `${label} / ${lastNum}`;
+      if (count.textContent !== text) count.textContent = text;
     }
   }
 
@@ -754,10 +818,10 @@ function initSequence() {
 
   // Click a page: right-hand page turns forward, left-hand page turns back.
   leaves.forEach((leaf, k) => {
-    on($('.seq-item', $('.leaf-front', leaf)), 'click', () => {
+    on(leaf.front, 'click', () => {
       if (k === t) manual(turnNext);
     });
-    on($('.seq-item', $('.leaf-back', leaf)), 'click', () => {
+    on(leaf.back, 'click', () => {
       if (k === t - 1) manual(turnPrev);
     });
   });
@@ -1006,6 +1070,8 @@ async function fetchJson(url, timeoutMs = 7000) {
 }
 
 async function initGitHub() {
+  /* pages without the ledger (chess.html) have nothing to fetch */
+  if (!document.getElementById('proj-grid') || !document.getElementById('s-repos')) return;
   const cached = readGhCache();
   if (cached && cached.stats) applyStats(cached.stats);
   if (cached && Array.isArray(cached.repos) && cached.repos.length) {
@@ -1087,29 +1153,92 @@ function initChrome() {
     if (reducedMotion.matches) {
       intro.hidden = true;
     } else {
-      setTimeout(() => { intro.hidden = true; }, 3200);
+      setTimeout(() => { intro.hidden = true; }, 1600);
     }
   }
 }
 
 /* ────────────────────────────────────────────────────────────────
-   12. Boot — every step is isolated so one failure never blocks the rest
+   12. Lazy init — the Sequence Book and the Tarot Club build their
+   heavy DOM only once they are about to enter the viewport. Until then
+   the flat ladder and the plain cards stay on screen, fully readable.
+   ──────────────────────────────────────────────────────────────── */
+const lazyTasks = [];
+
+function whenNear(host, start, rootMargin = '400px') {
+  if (!host) return;
+  lazyTasks.push({ host, start });
+  if (!('IntersectionObserver' in window)) { start(); return; }
+  const io = new IntersectionObserver((entries) => {
+    if (!entries.some((entry) => entry.isIntersecting)) return;
+    io.disconnect();
+    start();
+  }, { rootMargin });
+  io.observe(host);
+}
+
+/* An in-page jump can land on a deferred feature before its observer has
+   fired: start everything the destination contains so the scroll arrives
+   at the finished widget, not the flat fallback. */
+function startAnchored(hash) {
+  const id = String(hash || '').replace(/^#/, '');
+  if (!id) return;
+  const dest = document.getElementById(id);
+  if (!dest) return;
+  lazyTasks.forEach((task) => {
+    if (task.host === dest || task.host.contains(dest) || dest.contains(task.host)) task.start();
+  });
+}
+
+let sequenceStarted = false;
+function startSequence() {
+  if (sequenceStarted) return;
+  sequenceStarted = true;
+  ensureArt().then(() => safe('sequence', initSequence));
+}
+
+let tarotStarted = false;
+function startTarot() {
+  if (tarotStarted) return;
+  tarotStarted = true;
+  ensureArt().then(() => safe('tarot', initTarot));
+}
+
+function initLazy() {
+  whenNear(document.getElementById('sequence'), startSequence);
+
+  const firstCard = $('.tarot-card');
+  const tarotHost = (firstCard && firstCard.closest('section')) || $('.tarot-grid') || firstCard;
+  whenNear(tarotHost, startTarot);
+
+  window.addEventListener('hashchange', () => startAnchored(location.hash));
+  document.addEventListener('click', (e) => {
+    const link = e.target && e.target.closest ? e.target.closest('a[href^="#"]') : null;
+    if (link) startAnchored(link.getAttribute('href'));
+  });
+  startAnchored(location.hash);
+}
+
+/* ────────────────────────────────────────────────────────────────
+   13. Boot — every step is isolated so one failure never blocks the rest
    ──────────────────────────────────────────────────────────────── */
 function safe(name, fn) {
   try { fn(); } catch (err) { console.error('[atlas] ' + name + ' failed', err); }
 }
 
 function boot() {
-  safe('theme', initTheme);
+  /* chess.html owns its theme (chess.js binds #themeToggle); applying app.js's
+     as well would double-bind the toggle. */
+  if (!document.body.classList.contains('ch-body')) safe('theme', initTheme);
   safe('nav', initNav);
   safe('scroll', initScrollChrome);
   safe('reveal', initReveal);
   safe('lamp', initLamp);
   safe('orbit', initOrbit);
+  safe('heroOff', initHeroOff);
   safe('spotlight', initSpotlight);
   safe('maggots', initMaggots);
-  safe('sequence', initSequence);
-  safe('tarot', initTarot);
+  safe('lazy', initLazy);
   safe('chrome', initChrome);
   try {
     initGitHub().catch((err) => {

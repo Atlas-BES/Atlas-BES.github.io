@@ -41,13 +41,6 @@
   font-display: swap;
   src: url('assets/fonts/vt323.woff2') format('woff2');
 }
-@font-face {
-  font-family: 'Press Start 2P';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('assets/fonts/press-start-2p.woff2') format('woff2');
-}
 
 /* ── Tokens · LIGHT (gray-fog paper) ────────────────────────── */
 :root {
@@ -459,7 +452,7 @@ html[data-theme="dark"] #lamp {
   place-items: center;
   pointer-events: none;
   background: var(--bg);
-  animation: introOut 2.2s cubic-bezier(.65, 0, .35, 1) .55s forwards;
+  animation: introOut 1.05s cubic-bezier(.65, 0, .35, 1) .12s forwards;
 }
 html[data-theme="dark"] #intro {
   background:
@@ -477,7 +470,7 @@ html[data-theme="dark"] #intro {
   text-align: center;
   max-width: 100%;
   padding: 0 16px;
-  animation: introStretch 2.6s var(--ease-out) both;
+  animation: introStretch 1.1s var(--ease-out) both;
 }
 .intro-sub { font-family: var(--font-label); font-size: 8px; letter-spacing: .3em; color: var(--muted); }
 
@@ -2368,7 +2361,7 @@ html.reveal-armed .reveal.in {
   50% { transform: translate(-50%, calc(-50% - 5px)); }
 }
 @keyframes introOut {
-  0%, 58% { opacity: 1; visibility: visible; }
+  0%, 28% { opacity: 1; visibility: visible; }
   100% { opacity: 0; visibility: hidden; }
 }
 @keyframes introStretch {
@@ -2391,6 +2384,7 @@ html.reveal-armed .reveal.in {
 .low-power .fog-band { will-change: auto; }
 .low-power .site-nav,
 .low-power .page-id { -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.no-webgl #roomCanvas, html.no-webgl .room-toggle { display: none !important; }
 .low-power .hero-glitch,
 .low-power .hero-maggots { display: none; }
 .low-power .hero-name::before,
@@ -2402,6 +2396,17 @@ html.reveal-armed .reveal.in {
 }
 .low-power .ticker-track { animation-duration: 120s; }
 .low-power .seq-motto { transition-duration: .2s; }
+.low-power #birdSoundToggle { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.low-power .page-whisper { mix-blend-mode: normal; opacity: .12; }
+.low-power .book, .low-power .book-halo::after { animation: none !important; }
+.low-power .hero-name, .low-power .epi-line { filter: none; }
+
+/* Pause hero paint/animation work while the cover is scrolled out of view
+   (html.hero-off is toggled by app.js via IntersectionObserver). */
+html.hero-off .hero-core,
+html.hero-off .hero-name::before,
+html.hero-off .hero-name::after,
+html.hero-off .hero-orbit { animation-play-state: paused !important; }
 
 /* ── Higher contrast request: strengthen ink, lines and drop glass ── */
 @media (prefers-contrast: more) {
@@ -2620,4 +2625,10 @@ html.reveal-armed .reveal.in {
   .seq-row { position: static; opacity: 1 !important; transform: none !important; }
   .tarot-inner { transform: none !important; }
   .tarot-back { display: none; }
+}
+
+/* ── Offscreen rendering skip ───────────────────────────────── */
+main > .section, main > .epilogue {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 1200px;
 }

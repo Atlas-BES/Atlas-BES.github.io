@@ -33,10 +33,20 @@
   function isEditable(el) {
     return !!(el && el.closest && el.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]'));
   }
+  /* matches inside scope, plus scope itself when it matches */
+  function queryAll(scope, sel) {
+    var base = scope || doc;
+    var out = [];
+    if (base.nodeType === 1 && base.matches && base.matches(sel)) out.push(base);
+    var found = base.querySelectorAll ? base.querySelectorAll(sel) : [];
+    for (var i = 0; i < found.length; i++) out.push(found[i]);
+    return out;
+  }
 
   /* Inject effects.css when the page only loaded effects.js. */
   function ensureCss() {
-    if (doc.querySelector('link[data-atlas-effects-css], link[href*="effects.css"]')) return;
+    /* already present standalone, or already bundled into a site stylesheet */
+    if (doc.querySelector('link[data-atlas-effects-css], link[href*="effects.css"], link[href*="site.min.css"], link[href*="chess.min.css"]')) return;
     var src = '';
     try {
       if (doc.currentScript && doc.currentScript.src) src = doc.currentScript.src;
@@ -109,8 +119,10 @@
     cur: { x: 0, y: 0, tx: 0, ty: 0, visible: false, lastMove: 0, ltx: 0, lty: 0 },
     trail: [],
     particles: [], ripples: [],
-    raf: 0, running: false, lastFrame: 0, dirty: true, fxDrawn: false,
+    raf: 0, running: false, lastFrame: 0, dirty: true, fxDrawn: false, fxPrev: null,
+    trailOnly: false,
     scrollDirty: true, ratio: 0, lastRatioSent: -1, activeStage: -1, pageIdle: false, magnetsDirty: true,
+    hasPbar: false, scrollIdle: false, maxScroll: 1,
     lastMilestone: -1, milestonesFired: [false, false, false, false], lastToastAt: 0, toastTimer: 0,
     tarotPick: 0, tarotOrder: [],
     rewardIdx: 0, lastRewardAt: 0,
@@ -183,6 +195,9 @@
     state.raf = 0;
     if (!state.running || document.hidden) { state.running = false; return; }
     var fps = state.lowPower ? 24 : (state.fine && state.rich ? 60 : 40);
+    /* a lone ink trail reads fine at ~30fps; ripples, particles, counters,
+       magnets and the hero spotlight keep the full rate */
+    if (!state.lowPower && state.trailOnly) fps = 30;
     var interval = 1000 / fps;
     if (state.lastFrame && now - state.lastFrame < interval - 1) {
       state.raf = requestAnimationFrame(loop);
@@ -218,17 +233,25 @@
       spotActive = updateSpot(dt);
       if (state.ctx && (state.fxDrawn || state.particles.length || state.ripples.length || state.trail.length)) drawFx(now);
     }
+    /* trail-only frames are the only ones the loop is allowed to slow down */
+    state.trailOnly = !!(state.rich && state.fine && !state.lowPower && fxActive &&
+      !state.particles.length && !state.ripples.length &&
+      !countersActive && !magActive && !spotActive);
     return need || countersActive || fxActive || magActive || spotActive;
   }
 
   function resizeCanvas() {
     state.w = Math.max(1, window.innerWidth || root.clientWidth || 1);
     state.h = Math.max(1, window.innerHeight || root.clientHeight || 1);
-    state.dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+    /* thin ink strokes on a full-viewport overlay do not need >1x pixels */
+    state.dpr = Math.min(window.devicePixelRatio || 1, 1);
     if (state.canvas) {
       state.canvas.width = Math.round(state.w * state.dpr);
       state.canvas.height = Math.round(state.h * state.dpr);
     }
+    /* resizing the backing store clears it: the dirty-rect memory is stale */
+    state.fxPrev = null;
+    state.fxDrawn = false;
   }
 
   /* ── DOM creation ─────────────────────────────────────────────── */
@@ -241,11 +264,32 @@
   }
 
   function createProgress() {
-    if (state.progressEl || doc.getElementById('pbar')) return;
+    if (state.progressEl || state.hasPbar) return;
     var p = el('div', 'dopa-progress');
     p.setAttribute('role', 'presentation');
     doc.body.appendChild(p);
     state.progressEl = p;
+  }
+
+  /* #pbar is looked up on boot and on DOM mutations, never per scroll frame */
+  function refreshPbar() {
+    state.hasPbar = !!doc.getElementById('pbar');
+    if (state.hasPbar) {
+      if (state.progressEl) { state.progressEl.remove(); state.progressEl = null; }
+    } else if (!state.progressEl) {
+      createProgress();
+    }
+  }
+
+  /* did a mutation add or remove the page's own #pbar? */
+  function touchesPbar(nodes) {
+    if (!nodes) return false;
+    for (var i = 0; i < nodes.length; i++) {
+      var n = nodes[i];
+      if (n.nodeType !== 1) continue;
+      if (n.id === 'pbar' || (n.querySelector && n.querySelector('#pbar'))) return true;
+    }
+    return false;
   }
 
   function createRail() {
@@ -321,7 +365,7 @@
   }
 
   function enhanceMarquee(scope) {
-    var slots = (scope || doc).querySelectorAll('.marquee');
+    var slots = queryAll(scope, '.marquee');
     for (var i = 0; i < slots.length; i++) {
       var slot = slots[i];
       if (slot.querySelector('.dopa-marquee')) continue;
@@ -345,7 +389,7 @@
     state.canvas = canvas;
     try { state.ctx = canvas.getContext('2d'); } catch (e) { state.ctx = null; }
 
-    if (!doc.getElementById('pbar')) createProgress();
+    refreshPbar();
     createRail();
     createTarot();
     createCurtain();
@@ -357,9 +401,33 @@
 
   /* ── reveal stagger (pairs with app.js, idempotent) ───────────── */
   var revealObserver = null;
+  /* 'pending' until we know whether app.js is driving .reveal itself */
+  var revealOwner = 'pending';
+  var pendingReveal = [];
 
-  function initReveal() {
-    if ('IntersectionObserver' in window) {
+  function appOwnsReveal() {
+    return !!(window.__atlasReveal || root.classList.contains('reveal-armed'));
+  }
+
+  function observeRevealNode(node) {
+    if (revealOwner === 'effects') {
+      if (node.classList.contains('in')) return;
+      try { revealObserver.observe(node); } catch (e) {}
+    } else if (revealOwner === 'none') {
+      node.classList.add('in');
+    } else if (revealOwner === 'pending') {
+      pendingReveal.push(node);
+    }
+    /* revealOwner === 'app': app.js arms html.reveal-armed and observes .reveal
+       itself, so observing the same nodes here would only double the work */
+  }
+
+  function decideRevealOwner() {
+    if (revealOwner !== 'pending') return;
+    if (appOwnsReveal()) {
+      revealOwner = 'app';
+    } else if ('IntersectionObserver' in window) {
+      revealOwner = 'effects';
       revealObserver = new IntersectionObserver(function (entries) {
         for (var i = 0; i < entries.length; i++) {
           var en = entries[i];
@@ -368,12 +436,23 @@
           try { revealObserver.unobserve(en.target); } catch (e) {}
         }
       }, { threshold: 0.07, rootMargin: '0px 0px -5% 0px' });
+    } else {
+      revealOwner = 'none';
     }
+    var queued = pendingReveal;
+    pendingReveal = [];
+    for (var i = 0; i < queued.length; i++) observeRevealNode(queued[i]);
+  }
+
+  function initReveal() {
+    /* app.js boots after this file (same DOMContentLoaded / defer batch), so
+       decide ownership on the next task, once html.reveal-armed may exist */
+    setTimeout(decideRevealOwner, 0);
     assignStagger(doc);
   }
 
   function assignStagger(scope) {
-    var els = (scope || doc).querySelectorAll('.reveal');
+    var els = queryAll(scope, '.reveal');
     for (var i = 0; i < els.length; i++) {
       var node = els[i];
       if (node.dataset.dopaStagger === '1') continue;
@@ -392,11 +471,8 @@
         node.style.setProperty('--rd', delay);
         node.style.setProperty('--dopa-reveal-delay', delay);
       }
-      if (state.reduced || !revealObserver) {
-        node.classList.add('in');
-      } else {
-        try { revealObserver.observe(node); } catch (e) {}
-      }
+      if (state.reduced) node.classList.add('in');
+      else observeRevealNode(node);
     }
   }
 
@@ -422,7 +498,7 @@
     return p.prefix + s + p.suffix;
   }
 
-  function initCounters() {
+  function initCounters(scope) {
     if (!state.counterMap) state.counterMap = new WeakMap();
     if (!state.counterObserver && window.MutationObserver) {
       try {
@@ -438,7 +514,7 @@
         });
       } catch (e) { state.counterObserver = null; }
     }
-    var els = doc.querySelectorAll(COUNTER_SEL);
+    var els = queryAll(scope, COUNTER_SEL);
     for (var i = 0; i < els.length; i++) {
       var node = els[i];
       if (node.dataset.dopaCountBound === '1') continue;
@@ -516,23 +592,31 @@
     }
   }
 
+  /* scrollHeight / innerHeight force layout, so they are read on boot, load,
+     resize, DOM growth and mutations — never on a scroll frame */
+  function refreshScrollMetrics() {
+    var viewport = window.innerHeight || root.clientHeight || 0;
+    var docH = root.scrollHeight;
+    state.scrollIdle = docH <= viewport + 12;
+    state.maxScroll = Math.max(1, docH - viewport);
+  }
+
   function processScroll(now) {
     var y = window.scrollY || window.pageYOffset || 0;
-    var max = Math.max(1, root.scrollHeight - window.innerHeight);
-    var idle = root.scrollHeight <= window.innerHeight + 12;
+    var max = state.maxScroll;
+    var idle = state.scrollIdle;
     var ratio = idle ? 0 : clamp(y / max, 0, 1);
     state.ratio = ratio;
 
-    /* progress fallback: only when the page has no #pbar */
-    var pbar = doc.getElementById('pbar');
-    if (pbar) {
+    /* progress fallback: only when the page has no #pbar (cached) */
+    if (state.hasPbar) {
       if (state.progressEl) { state.progressEl.remove(); state.progressEl = null; }
-    } else if (!state.progressEl) {
-      createProgress();
-    }
-    if (state.progressEl) {
-      state.progressEl.style.setProperty('--dopa-progress', ratio.toFixed(4));
-      state.progressEl.classList.toggle('is-idle', idle);
+    } else {
+      if (!state.progressEl) createProgress();
+      if (state.progressEl) {
+        state.progressEl.style.setProperty('--dopa-progress', ratio.toFixed(4));
+        state.progressEl.classList.toggle('is-idle', idle);
+      }
     }
 
     if (state.railEl) {
@@ -716,7 +800,7 @@
   function magnetState(el) {
     if (!state.magnetStates) return null;
     var st = state.magnetStates.get(el);
-    if (!st) { st = { x: 0, y: 0, set: false }; state.magnetStates.set(el, st); }
+    if (!st) { st = { x: 0, y: 0, set: false, css: '' }; state.magnetStates.set(el, st); }
     return st;
   }
 
@@ -727,7 +811,7 @@
       if (el.style.translate) el.style.translate = '';
       el.classList.remove('dopa-magnet-active');
       var st = magnetState(el);
-      if (st) { st.x = 0; st.y = 0; st.set = false; }
+      if (st) { st.x = 0; st.y = 0; st.set = false; st.css = ''; }
     }
   }
 
@@ -765,13 +849,20 @@
       var k = Math.min(1, dt * 13);
       st.x += (tx - st.x) * k;
       st.y += (ty - st.y) * k;
-      if (Math.abs(tx) > 0.02 || Math.abs(st.x) > 0.04 || Math.abs(st.y) > 0.04) any = true;
+      /* keep the loop alive only while the magnet is still travelling toward
+         its target: a non-zero target that has converged must not hold it */
+      var moving = Math.abs(tx - st.x) > 0.05 || Math.abs(ty - st.y) > 0.05;
       var shouldSet = Math.abs(st.x) > 0.05 || Math.abs(st.y) > 0.05;
       if (shouldSet || st.set) {
-        el.style.translate = shouldSet ? st.x.toFixed(2) + 'px ' + st.y.toFixed(2) + 'px' : '';
-        if (shouldSet !== st.set) el.classList.toggle('dopa-magnet-active', shouldSet);
-        st.set = shouldSet;
+        var css = shouldSet ? st.x.toFixed(2) + 'px ' + st.y.toFixed(2) + 'px' : '';
+        if (css !== st.css) {
+          st.css = css;
+          el.style.translate = css;
+          if (shouldSet !== st.set) el.classList.toggle('dopa-magnet-active', shouldSet);
+        }
       }
+      st.set = shouldSet;
+      if (moving) any = true;
     }
     return any;
   }
@@ -907,11 +998,65 @@
     g.closePath();
   }
 
+  /* Box the next frame will ink: ripples, particles and trail points, padded
+     for stroke width, star spikes and antialiasing, clamped to the viewport. */
+  function fxBounds() {
+    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    var pad = 8;
+    var i, rp, p, t, r;
+    for (i = 0; i < state.ripples.length; i++) {
+      rp = state.ripples[i];
+      r = Math.max(rp.r0, rp.r1) + pad;
+      if (rp.x - r < x0) x0 = rp.x - r;
+      if (rp.y - r < y0) y0 = rp.y - r;
+      if (rp.x + r > x1) x1 = rp.x + r;
+      if (rp.y + r > y1) y1 = rp.y + r;
+    }
+    for (i = 0; i < state.particles.length; i++) {
+      p = state.particles[i];
+      r = p.size + pad;
+      if (p.x - r < x0) x0 = p.x - r;
+      if (p.y - r < y0) y0 = p.y - r;
+      if (p.x + r > x1) x1 = p.x + r;
+      if (p.y + r > y1) y1 = p.y + r;
+    }
+    if (state.fine && state.cur.visible && !state.reduced) {
+      for (i = 0; i < state.trail.length; i++) {
+        t = state.trail[i];
+        if (t.x - pad < x0) x0 = t.x - pad;
+        if (t.y - pad < y0) y0 = t.y - pad;
+        if (t.x + pad > x1) x1 = t.x + pad;
+        if (t.y + pad > y1) y1 = t.y + pad;
+      }
+    }
+    if (x0 === Infinity) return null;
+    x0 = Math.max(0, Math.floor(x0));
+    y0 = Math.max(0, Math.floor(y0));
+    x1 = Math.min(state.w, Math.ceil(x1));
+    y1 = Math.min(state.h, Math.ceil(y1));
+    if (x1 <= x0 || y1 <= y0) return null;
+    return { x0: x0, y0: y0, x1: x1, y1: y1 };
+  }
+
+  function unionBounds(a, b) {
+    if (!a) return b;
+    if (!b) return a;
+    return {
+      x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0),
+      x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1)
+    };
+  }
+
   function drawFx(now) {
     var g = state.ctx;
     if (!g) return;
+    /* dirty-rect clear: pixels can only exist inside last frame's box and this
+       frame's box, so union them and leave the rest of the viewport alone */
+    var box = fxBounds();
+    var clear = unionBounds(state.fxPrev, box);
     g.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
-    g.clearRect(0, 0, state.w, state.h);
+    if (clear) g.clearRect(clear.x0, clear.y0, clear.x1 - clear.x0, clear.y1 - clear.y0);
+    state.fxPrev = box;
     var ink = state.ink;
     var i;
 
@@ -1403,6 +1548,7 @@
       resizeTimer = setTimeout(function () {
         resizeTimer = 0;
         resizeCanvas();
+        refreshScrollMetrics();
         state.heroRectDirty = true;
         refreshHeroRect();
         refreshMagnets();
@@ -1411,6 +1557,30 @@
         wake();
       }, 120);
     }, { passive: true });
+
+    /* cached scroll metrics: refreshed when the document can change height,
+       so a scroll frame never reads scrollHeight/innerHeight */
+    window.addEventListener('load', function () {
+      refreshScrollMetrics();
+      state.scrollDirty = true;
+      wake();
+    }, { once: true });
+
+    if (window.ResizeObserver) {
+      try {
+        var metricsObserver = new ResizeObserver(function () {
+          var idleBefore = state.scrollIdle;
+          var maxBefore = state.maxScroll;
+          refreshScrollMetrics();
+          if (idleBefore !== state.scrollIdle || maxBefore !== state.maxScroll) {
+            state.scrollDirty = true;
+            wake();
+          }
+        });
+        if (doc.body) metricsObserver.observe(doc.body);
+        metricsObserver.observe(root);
+      } catch (e) {}
+    }
 
     doc.addEventListener('visibilitychange', function () {
       if (document.hidden) {
@@ -1456,28 +1626,47 @@
     /* dynamic content: cards, reveals, marquee slots, magnets */
     if (window.MutationObserver) {
       var pending = 0;
+      var pendingRoots = [];
+      var pendingFull = false;
       var mo = new MutationObserver(function (mutations) {
         var relevant = false;
-        for (var i = 0; i < mutations.length && !relevant; i++) {
+        var pbarTouched = false;
+        for (var i = 0; i < mutations.length; i++) {
           var added = mutations[i].addedNodes;
+          var removed = mutations[i].removedNodes;
+          if (!pbarTouched && (touchesPbar(added) || touchesPbar(removed))) pbarTouched = true;
           if (!added || !added.length) continue;
           for (var j = 0; j < added.length; j++) {
             var n = added[j];
             if (n.nodeType !== 1) continue;
-            if (n.matches && (n.matches(RELEVANT_ADDED) || (n.querySelector && n.querySelector(RELEVANT_ADDED)))) {
-              relevant = true;
-              break;
-            }
+            if (!n.matches) continue;
+            if (!(n.matches(RELEVANT_ADDED) || (n.querySelector && n.querySelector(RELEVANT_ADDED)))) continue;
+            relevant = true;
+            /* new nodes can only live in the added subtree: scope to it */
+            if (pendingFull) continue;
+            if (pendingRoots.length < 40) pendingRoots.push(n);
+            else { pendingFull = true; pendingRoots = []; }
           }
+        }
+        if (pbarTouched) {
+          refreshPbar();
+          state.scrollDirty = true;
+          wake();
         }
         if (!relevant) return;
         if (pending) clearTimeout(pending);
         pending = setTimeout(function () {
           pending = 0;
-          assignStagger(doc);
-          enhanceMarquee(doc);
+          var scopes = pendingFull ? [doc] : pendingRoots;
+          pendingFull = false;
+          pendingRoots = [];
+          for (var s = 0; s < scopes.length; s++) {
+            assignStagger(scopes[s]);
+            enhanceMarquee(scopes[s]);
+            initCounters(scopes[s]);
+          }
           refreshMagnets();
-          initCounters();
+          refreshScrollMetrics();
         }, 130);
       });
       try { mo.observe(doc.body, { childList: true, subtree: true }); } catch (e) {}
@@ -1494,6 +1683,7 @@
     applyModeClasses();
     readColors();
     ensureFxDom();
+    refreshScrollMetrics();
     state.heroRectDirty = true;
     refreshHeroRect();
     initReveal();
@@ -1516,6 +1706,8 @@
       enhanceMarquee(doc);
       refreshMagnets();
       initCounters();
+      refreshPbar();
+      refreshScrollMetrics();
       state.scrollDirty = true;
       state.heroRectDirty = true;
       wake();

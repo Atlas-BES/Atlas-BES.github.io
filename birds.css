@@ -252,6 +252,18 @@ body.ch-body > #birdCanvas { z-index: 0; }
   animation: birdParlReact .75s cubic-bezier(.3, 1.4, .4, 1) 1;
 }
 
+/* ── Offscreen / hidden pause ────────────────────────────────────
+   birds.js flags perches outside the viewport (.is-offscreen, via
+   IntersectionObserver with a 120px margin) and while the tab is hidden
+   (.is-paused). Pausing keeps the looping blink/bob work off the
+   compositor for ornaments nobody can see, and resumes in place. */
+.bird-perch.is-offscreen,
+.bird-perch.is-offscreen *,
+.bird-perch.is-paused,
+.bird-perch.is-paused * {
+  animation-play-state: paused !important;
+}
+
 /* ── Opt-in sound toggle (off by default, real focusable control) ── */
 #birdSoundToggle {
   position: fixed;

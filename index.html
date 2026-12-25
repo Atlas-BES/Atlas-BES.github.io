@@ -14,14 +14,14 @@
   <meta property="og:url" content="https://atlas-bes.github.io/">
   <meta property="og:title" content="Atlas — Above the Gray Fog · Builder, DIY, Chess, Design">
   <meta property="og:description" content="Atlas — builder, DIY tinkerer, chess player and designer. A monochrome void: an endless line of walkers, a staircase, a gate, and a fog board one page over.">
-  <meta property="og:image" content="https://atlas-bes.github.io/assets/meta/og.png">
+  <meta property="og:image" content="https://atlas-bes.github.io/assets/meta/og.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="ATLAS — Above the Gray Fog · Builder · DIY · Chess · Design, bone lettering on dark-blue cloth.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Atlas — Above the Gray Fog · Builder, DIY, Chess, Design">
   <meta name="twitter:description" content="Atlas — builder, DIY tinkerer, chess player and designer. A monochrome void: an endless line of walkers, a staircase, a gate, and a fog board one page over.">
-  <meta name="twitter:image" content="https://atlas-bes.github.io/assets/meta/og.png">
+  <meta name="twitter:image" content="https://atlas-bes.github.io/assets/meta/og.jpg">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230a1220'/%3E%3Cpath d='M8 2.4a5.6 5.6 0 1 0 0 11.2A4.4 4.4 0 1 1 8 2.4z' fill='%23ece6d8'/%3E%3Ccircle cx='8' cy='8' r='1.7' fill='%23c8102e'/%3E%3C/svg%3E">
   <script>
     /* before first paint: flag weak devices / data-saver, restore the saved
@@ -33,8 +33,9 @@
       if (location.protocol === 'http:' || location.protocol === 'https:') {
         var fonts = [
           ['silkscreen-400.woff2', 'font/woff2'],
+          ['silkscreen-700.woff2', 'font/woff2'],
           ['vt323.woff2', 'font/woff2'],
-          ['tentacle-void.woff', 'font/woff']
+          ['tentacle-void.woff2', 'font/woff2']
         ];
         for (var i = 0; i < fonts.length; i++) {
           var l = document.createElement('link');
@@ -47,7 +48,10 @@
         }
       }
       var conn = navigator.connection;
-      if ((conn && conn.saveData) || (navigator.hardwareConcurrency || 8) <= 2 || (navigator.deviceMemory || 8) <= 2) {
+      var slowNet = conn && (conn.effectiveType === 'slow-2g' || conn.effectiveType === '2g' ||
+        conn.effectiveType === '3g' || conn.downlink < 1);
+      if ((conn && conn.saveData) || slowNet ||
+        (navigator.hardwareConcurrency || 8) <= 2 || (navigator.deviceMemory || 8) <= 2) {
         root.classList.add('low-power');
       }
       var saved = null;
@@ -61,11 +65,7 @@
       if (meta) meta.setAttribute('content', saved === 'dark' ? '#0a1220' : '#d6d5d2');
     } catch (e) {} })();
   </script>
-  <link rel="stylesheet" href="assets/fonts/tentacle.css?v=5">
-  <link rel="stylesheet" href="styles.css?v=5">
-  <link rel="stylesheet" href="void-scene.css?v=5">
-  <link rel="stylesheet" href="birds.css?v=5">
-  <link rel="stylesheet" href="effects.css?v=5">
+  <link rel="stylesheet" href="site.min.css?v=7">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -806,12 +806,37 @@
   </svg>
 
   <!-- ── Scripts: vendor → scene → birds → effects → app ─────── -->
-  <script src="assets/vendor/three.global.js?v=5" defer></script>
-  <script src="void-scene.js?v=5" defer></script>
-  <script src="birds.js?v=5" defer></script>
-  <script src="effects.js?v=5" defer></script>
-  <script src="assets/motifs.js?v=5" defer></script>
-  <script src="assets/tarot-art.js?v=5" defer></script>
-  <script src="app.js?v=5" defer></script>
+  <script>
+    /* The WebGL fog room is the heaviest asset on the page (three.js + scene).
+       Skip it entirely for reduced-motion / low-power / data-saver visitors,
+       and for everyone else load it after the page is idle so the hero text
+       paints and responds first. */
+    (function () {
+      var root = document.documentElement;
+      var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (root.classList.contains('low-power') || reduce) {
+        root.classList.add('no-webgl');
+        return;
+      }
+      function load() {
+        /* async = false keeps the execution order (three, then the scene) while
+           letting both files download in parallel */
+        var srcs = ['assets/vendor/three.global.js?v=7', 'void-scene.min.js?v=7'];
+        for (var i = 0; i < srcs.length; i++) {
+          var s = document.createElement('script');
+          s.src = srcs[i];
+          s.async = false;
+          document.body.appendChild(s);
+        }
+      }
+      function start() {
+        if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 2500 });
+        else setTimeout(load, 900);
+      }
+      if (document.readyState === 'complete') start();
+      else window.addEventListener('load', start, { once: true });
+    })();
+  </script>
+  <script src="site.min.js?v=7" defer></script>
 </body>
 </html>
